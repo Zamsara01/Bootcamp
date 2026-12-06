@@ -9,6 +9,7 @@ router.use(authenticate);
 
 router.get('/', cotizacionesController.list);
 router.post('/', cotizacionesController.create);
+router.post('/:id/contrarespuesta', cotizacionesController.counterRespond);
 router.patch('/:id/responder', requireRole('asesor', 'gerencia'), cotizacionesController.respond);
 router.post('/:id/cerrar', requireRole('asesor', 'gerencia'), cotizacionesController.close);
 

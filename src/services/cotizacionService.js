@@ -283,10 +283,70 @@ async function closeQuote(idCotizacion, { estado, motivo_cierre, allowExpiredOve
   });
 }
 
+async function counterRespondQuote(idCotizacion, { mensaje, precio_sugerido }, actor) {
+  const cleanMsg = String(mensaje || '').trim();
+  if (cleanMsg.length < 3 || cleanMsg.length > 1000) {
+    throw new AppError(400, 'El mensaje de contrarrespuesta debe tener entre 3 y 1000 caracteres', 'INVALID_COUNTER_RESPONSE');
+  }
+
+  const precioSugeridoNum = precio_sugerido !== undefined && precio_sugerido !== null && precio_sugerido !== ''
+    ? Number(precio_sugerido)
+    : null;
+  if (precioSugeridoNum !== null && (!Number.isFinite(precioSugeridoNum) || precioSugeridoNum <= 0)) {
+    throw new AppError(400, 'precio_sugerido debe ser un número positivo', 'INVALID_SUGGESTED_PRICE');
+  }
+
+  const textoFinal = precioSugeridoNum !== null
+    ? `${cleanMsg} (Precio sugerido por cliente: $${Math.round(precioSugeridoNum).toLocaleString('es-CO')} COP)`
+    : cleanMsg;
+
+  return withTransaction(async (client) => {
+    const quote = await Cotizacion.findByIdForUpdate(idCotizacion, client);
+    if (!quote) {
+      throw new AppError(404, `Cotización '${idCotizacion}' no encontrada`, 'QUOTE_NOT_FOUND');
+    }
+
+    const isOwner =
+      String(quote.cliente_correo || '').toLowerCase() === String(actor.correo || '').toLowerCase() ||
+      String(quote.creado_por || '').toLowerCase() === String(actor.correo || '').toLowerCase();
+    if (actor.rol === 'cliente' && !isOwner) {
+      throw new AppError(403, 'No tienes permiso para contrarresponder esta cotización', 'FORBIDDEN_QUOTE_ACCESS');
+    }
+    if (quote.estado === 'Ganada' || quote.estado === 'Perdida') {
+      throw new AppError(409, 'La cotización ya está cerrada y no admite contrarrespuestas', 'QUOTE_ALREADY_CLOSED');
+    }
+    if (quote.estado !== 'Respondida' && quote.estado !== 'En bandeja') {
+      throw new AppError(409, 'Solo se puede contrarresponder una cotización respondida o en bandeja', 'INVALID_QUOTE_STATE');
+    }
+
+    const updated = await Cotizacion.saveCounterResponse(
+      idCotizacion,
+      { mensaje: textoFinal, modificado_por: actor.correo },
+      client
+    );
+
+    await recordAudit(
+      {
+        usuarioCorreo: actor.correo,
+        rol: actor.rol,
+        entidad: 'cotizaciones',
+        entidadId: idCotizacion,
+        accion: 'CLIENT_COUNTER_RESPONSE',
+        datosAnteriores: { estado: quote.estado, contrarespuesta_cliente: quote.contrarespuesta_cliente || null },
+        datosNuevos: { estado: updated.estado, contrarespuesta_cliente: textoFinal },
+      },
+      client
+    );
+
+    return sanitizeQuoteForRole(updated, actor.rol);
+  });
+}
+
 module.exports = {
   validateQuoteCompleteness,
   createQuote,
   listQuotes,
   respondQuote,
   closeQuote,
+  counterRespondQuote,
 };

@@ -3,6 +3,7 @@ const {
   listQuotes,
   respondQuote,
   closeQuote,
+  counterRespondQuote,
 } = require('../services/cotizacionService');
 
 async function list(req, res, next) {
@@ -41,4 +42,13 @@ async function close(req, res, next) {
   }
 }
 
-module.exports = { list, create, respond, close };
+async function counterRespond(req, res, next) {
+  try {
+    const cotizacion = await counterRespondQuote(req.params.id, req.body || {}, req.user);
+    res.json({ cotizacion });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { list, create, respond, close, counterRespond };

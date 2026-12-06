@@ -6,8 +6,9 @@ const interaccionesController = require('../controllers/interacciones.controller
 const router = express.Router();
 
 router.use(authenticate);
-router.use(requireRole('asesor', 'gerencia'));
-router.get('/', interaccionesController.list);
-router.post('/', interaccionesController.create);
+router.get('/asesores', interaccionesController.listAdvisors);
+router.post('/correo-asesor', interaccionesController.emailAdvisor);
+router.get('/', requireRole('asesor', 'gerencia'), interaccionesController.list);
+router.post('/', requireRole('asesor', 'gerencia'), interaccionesController.create);
 
 module.exports = router;

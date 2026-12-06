@@ -144,6 +144,21 @@ const Cotizacion = {
     return rows[0];
   },
 
+  async saveCounterResponse(idCotizacion, { mensaje, modificado_por }, dbClient) {
+    const { rows } = await dbClient.query(
+      `UPDATE cotizaciones
+       SET contrarespuesta_cliente = $1,
+           fecha_contrarespuesta = NOW(),
+           estado = 'En bandeja',
+           modificado_por = $2,
+           modificado_en = NOW()
+       WHERE id_cotizacion = $3
+       RETURNING *`,
+      [mensaje, modificado_por, idCotizacion]
+    );
+    return rows[0];
+  },
+
   async getHistoricalMetrics(dbClient = null) {
     const client = dbClient || getPool();
     const { rows } = await client.query(`

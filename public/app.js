@@ -4,6 +4,7 @@ import { esc, openModal, closeModal, toast } from './js/ui.js';
 import {
   renderDashboard,
   renderProductos,
+  renderNuevoProducto,
   renderInventario,
   renderClientes,
   renderCotizaciones,
@@ -21,6 +22,7 @@ import {
 const NAV_ITEMS = [
   { id: 'dashboard', path: '/dashboard', label: 'Dashboard', subtitle: 'Resumen operativo e indicadores', roles: ['asesor', 'gerencia'], render: renderDashboard },
   { id: 'productos', path: '/catalogo', label: 'Catálogo', subtitle: 'Catálogo de repuestos, compatibilidad y ficha técnica', roles: ['cliente', 'asesor', 'gerencia'], render: renderProductos },
+  { id: 'nuevo_producto', path: '/nuevo-producto', label: 'Añadir Producto', subtitle: 'Registro de nuevas referencias en el catálogo', roles: ['asesor', 'gerencia'], render: renderNuevoProducto },
   { id: 'identificacion_ia', path: '/identificacion-ia', label: 'Identificación IA', subtitle: 'Reconocimiento visual de autopartes y benchmark', roles: ['cliente', 'asesor', 'gerencia'], render: renderIdentificacionIA },
   { id: 'inventario', path: '/inventario', label: 'Inventario', subtitle: 'Stock físico, registrado y alertas', roles: ['asesor', 'gerencia'], render: renderInventario },
   { id: 'clientes', path: '/clientes', label: 'Clientes', subtitle: 'Segmentación, registro y fichas', roles: ['asesor', 'gerencia'], render: renderClientes },

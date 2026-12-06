@@ -189,6 +189,7 @@ function bindImagePreview(inputEl, imgEl) {
 // 2. CATÁLOGO (PRODUCTOS) — Estética AutoPlanet + Imágenes + Edición Gerencia
 export async function renderProductos(container, ctx) {
   const isGerencia = ctx.user.rol === 'gerencia';
+  const canCreate = isGerencia || ctx.user.rol === 'asesor';
   container.innerHTML = `
     <div class="relative rounded-md overflow-hidden bg-[#0A0C10] text-white mb-5 border border-[#262A36] min-h-[320px] lg:min-h-[380px] flex flex-col justify-between">
       <img src="/assets/images/catalogo_carsystem_hero.jpeg" alt="Catálogo de repuestos CarSystem"
@@ -204,7 +205,7 @@ export async function renderProductos(container, ctx) {
             <h2 class="font-display text-2xl lg:text-3xl font-extrabold text-white m-0">Catálogo de Repuestos CarSystem</h2>
             <p class="text-sm text-[#A1A7B8] mt-1 mb-0">Filtra por marca, categoría o compatibilidad de vehículo y solicita tu cotización en segundos.</p>
           </div>
-          ${isGerencia ? `<button type="button" id="newProductBtn" class="btn btn-primary">+ Nuevo Producto</button>` : ''}
+          ${canCreate ? `<button type="button" id="newProductBtn" class="btn btn-primary">+ Nuevo Producto</button>` : ''}
         </div>
 
         <form id="prodFilterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
@@ -327,8 +328,8 @@ export async function renderProductos(container, ctx) {
     });
   }
 
-  if (isGerencia) {
-    container.querySelector('#newProductBtn').addEventListener('click', () => openCreateProductModal(load));
+  if (canCreate) {
+    container.querySelector('#newProductBtn').addEventListener('click', () => openCreateProductModal(load, isGerencia));
   }
   container.querySelector('#prodFilterForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -376,21 +377,22 @@ async function openProductModal(sku, ctx, onUpdated) {
   }
 }
 
-async function openCreateProductModal(onUpdated) {
+async function openCreateProductModal(onUpdated, isGerencia = false) {
   const body = openModal('Nuevo Producto en Catálogo', `
     <form id="createProdForm" class="form-grid">
       <label>SKU *<input type="text" id="cpSku" required placeholder="FR-105" /></label>
       <label>Nombre del producto *<input type="text" id="cpNombre" required /></label>
-      <label>Categoría *<select id="cpCat" required><option value="Frenos">Frenos</option><option value="Suspensión">Suspensión</option><option value="Filtración">Filtración</option><option value="Eléctrico">Eléctrico</option></select></label>
+      <label>Categoría *<select id="cpCat" required><option value="Frenos">Frenos</option><option value="Motor">Motor</option><option value="Suspensión">Suspensión</option><option value="Eléctrico">Eléctrico</option><option value="Refrigeración">Refrigeración</option><option value="Filtros">Filtros</option></select></label>
       <label>Marca *<input type="text" id="cpMarca" required /></label>
       <label>Precio venta (COP) *<input type="number" id="cpPrecio" required min="1" /></label>
-      <label>Costo promedio (COP)<input type="number" id="cpCosto" min="0" value="0" /></label>
+      ${isGerencia ? '<label>Costo promedio (COP)<input type="number" id="cpCosto" min="0" value="0" /></label>' : ''}
       <label>Stock físico inicial<input type="number" id="cpStock" min="0" value="0" /></label>
       <label>Garantía (meses)<input type="number" id="cpGarantia" min="0" value="6" /></label>
       <label>Ref. fabricante<input type="text" id="cpRef" /></label>
       <label>Proveedor<input type="text" id="cpProv" /></label>
       <label class="full-span">Compatibilidad<input type="text" id="cpComp" placeholder="Mazda 3 (2014-2019)" /></label>
       <label class="full-span">Especificación técnica<textarea id="cpEsp" rows="2"></textarea></label>
+      ${isGerencia ? `
       <div class="full-span">
         <label>Imagen del producto (JPG, PNG o WEBP, máx. 2 MB)
           <input type="file" id="cpImg" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
@@ -398,15 +400,19 @@ async function openCreateProductModal(onUpdated) {
         <div class="h-32 mt-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded flex items-center justify-center p-2">
           <img id="cpPreview" src="${PLACEHOLDER_IMG}" alt="Vista previa" class="max-h-full max-w-full object-contain" />
         </div>
-      </div>
+      </div>` : ''}
       <div class="full-span"><button type="submit" class="btn btn-primary">Crear Producto</button></div>
     </form>
   `);
 
-  bindImagePreview(body.querySelector('#cpImg'), body.querySelector('#cpPreview'));
+  if (isGerencia) {
+    bindImagePreview(body.querySelector('#cpImg'), body.querySelector('#cpPreview'));
+  }
 
   body.querySelector('#createProdForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
     try {
       const payload = {
         sku: body.querySelector('#cpSku').value,
@@ -414,7 +420,7 @@ async function openCreateProductModal(onUpdated) {
         categoria: body.querySelector('#cpCat').value,
         marca: body.querySelector('#cpMarca').value,
         precio_cop: Number(body.querySelector('#cpPrecio').value),
-        costo_promedio_cop: Number(body.querySelector('#cpCosto').value || 0),
+        ...(isGerencia ? { costo_promedio_cop: Number(body.querySelector('#cpCosto')?.value || 0) } : {}),
         stock_fisico: Number(body.querySelector('#cpStock').value || 0),
         garantia_meses: Number(body.querySelector('#cpGarantia').value || 0),
         referencia_fabricante: body.querySelector('#cpRef').value,
@@ -424,7 +430,7 @@ async function openCreateProductModal(onUpdated) {
       };
       const { producto } = await api('/api/productos', { method: 'POST', body: JSON.stringify(payload) });
 
-      const file = body.querySelector('#cpImg').files?.[0];
+      const file = isGerencia ? body.querySelector('#cpImg')?.files?.[0] : null;
       if (file) {
         const fd = new FormData();
         fd.append('imagen', file);
@@ -436,6 +442,84 @@ async function openCreateProductModal(onUpdated) {
       await onUpdated();
     } catch (err) {
       toast(err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+}
+
+// 2B. MÓDULO DEDICADO: AÑADIR PRODUCTO (ASESOR / GERENCIA)
+export async function renderNuevoProducto(container, ctx) {
+  const isGerencia = ctx.user.rol === 'gerencia';
+  container.innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Añadir Nuevo Producto al Catálogo</h2>
+          <p class="muted" style="margin:0.25rem 0 0;">Registra nuevas referencias automotrices con su inventario inicial y ficha técnica.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="npGoCatalogBtn">Ver Catálogo</button>
+      </div>
+      <form id="npForm" class="form-grid">
+        <label>SKU *<input type="text" id="npSku" required placeholder="Ej. FR-105" /></label>
+        <label>Nombre del producto *<input type="text" id="npNombre" required placeholder="Ej. Pastillas de freno traseras" /></label>
+        <label>Categoría *
+          <select id="npCat" required>
+            <option value="Frenos">Frenos</option>
+            <option value="Motor">Motor</option>
+            <option value="Suspensión">Suspensión</option>
+            <option value="Eléctrico">Eléctrico</option>
+            <option value="Refrigeración">Refrigeración</option>
+            <option value="Filtros">Filtros</option>
+          </select>
+        </label>
+        <label>Marca *<input type="text" id="npMarca" required placeholder="Ej. Frenotec" /></label>
+        <label>Precio venta (COP) *<input type="number" id="npPrecio" required min="1" /></label>
+        ${isGerencia ? '<label>Costo promedio (COP)<input type="number" id="npCosto" min="0" value="0" /></label>' : ''}
+        <label>Stock físico inicial<input type="number" id="npStock" min="0" value="0" /></label>
+        <label>Garantía (meses)<input type="number" id="npGarantia" min="0" value="6" /></label>
+        <label>Ref. fabricante<input type="text" id="npRef" placeholder="Ej. FT-D1730" /></label>
+        <label>Proveedor<input type="text" id="npProv" /></label>
+        <label class="full-span">Compatibilidad<input type="text" id="npComp" placeholder="Ej. Mazda 3 (2014–2019)" /></label>
+        <label class="full-span">Especificación técnica<textarea id="npEsp" rows="3" placeholder="Detalles técnicos, medidas o presentación..."></textarea></label>
+        <div class="full-span" style="display:flex;justify-content:flex-end;gap:0.6rem;">
+          <button type="reset" class="btn btn-secondary">Limpiar</button>
+          <button type="submit" class="btn btn-primary">Guardar Producto</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  container.querySelector('#npGoCatalogBtn').addEventListener('click', () => {
+    if (ctx.navigate) ctx.navigate('productos');
+  });
+
+  container.querySelector('#npForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    try {
+      const payload = {
+        sku: container.querySelector('#npSku').value,
+        producto: container.querySelector('#npNombre').value,
+        categoria: container.querySelector('#npCat').value,
+        marca: container.querySelector('#npMarca').value,
+        precio_cop: Number(container.querySelector('#npPrecio').value),
+        ...(isGerencia ? { costo_promedio_cop: Number(container.querySelector('#npCosto')?.value || 0) } : {}),
+        stock_fisico: Number(container.querySelector('#npStock').value || 0),
+        garantia_meses: Number(container.querySelector('#npGarantia').value || 0),
+        referencia_fabricante: container.querySelector('#npRef').value,
+        proveedor: container.querySelector('#npProv').value,
+        compatibilidad: container.querySelector('#npComp').value,
+        especificacion: container.querySelector('#npEsp').value,
+      };
+      const { producto } = await api('/api/productos', { method: 'POST', body: JSON.stringify(payload) });
+      toast(`Producto ${producto.sku} añadido al catálogo`, 'success');
+      e.target.reset();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
     }
   });
 }
@@ -663,13 +747,89 @@ async function openClientModal(clienteId) {
   `);
 }
 
+async function openEmailAdvisorModal({ cotizacion_id = '', sku = '' } = {}) {
+  let asesores = [{ nombre: 'Asesor Comercial', correo: 'asesor@carsystem.test', rol: 'asesor' }];
+  try {
+    const resp = await api('/api/interacciones/asesores');
+    if (Array.isArray(resp.asesores) && resp.asesores.length > 0) asesores = resp.asesores;
+  } catch {
+    // Fallback al correo por defecto si falla la consulta
+  }
+
+  const defaultSubj = cotizacion_id
+    ? `Consulta sobre cotización ${cotizacion_id}${sku ? ` (${sku})` : ''}`
+    : sku
+      ? `Consulta sobre repuesto ${sku}`
+      : 'Consulta comercial CarSystem';
+
+  const body = openModal('Hablar por Correo con un Asesor', `
+    <form id="mailAdvisorForm" class="form-stack">
+      <label>Asesor destinatario *
+        <select id="maTo" required>
+          ${asesores.map((a) => `<option value="${esc(a.correo)}">${esc(a.nombre)} (${esc(a.correo)})</option>`).join('')}
+        </select>
+      </label>
+      <label>Asunto *
+        <input type="text" id="maSubj" value="${esc(defaultSubj)}" required minlength="3" />
+      </label>
+      <label>Mensaje *
+        <textarea id="maMsg" rows="4" required minlength="3" placeholder="Escribe tu consulta, solicitud de ajuste o duda para el asesor..."></textarea>
+      </label>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+        <a id="maMailtoDirect" href="#" class="btn btn-secondary btn-sm">Abrir en mi app de correo</a>
+        <button type="submit" class="btn btn-primary">Enviar mensaje al asesor</button>
+      </div>
+    </form>
+  `);
+
+  const syncMailto = () => {
+    const to = body.querySelector('#maTo').value;
+    const subj = body.querySelector('#maSubj').value;
+    const msg = body.querySelector('#maMsg').value;
+    body.querySelector('#maMailtoDirect').href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(msg)}`;
+  };
+  body.querySelectorAll('#maTo, #maSubj, #maMsg').forEach((el) => el.addEventListener('input', syncMailto));
+  syncMailto();
+
+  body.querySelector('#mailAdvisorForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const resp = await api('/api/interacciones/correo-asesor', {
+        method: 'POST',
+        body: JSON.stringify({
+          asesor_correo: body.querySelector('#maTo').value,
+          asunto: body.querySelector('#maSubj').value,
+          mensaje: body.querySelector('#maMsg').value,
+          cotizacion_id: cotizacion_id || null,
+          sku: sku || null,
+        }),
+      });
+      toast('Mensaje enviado y registrado para el asesor', 'success');
+      closeModal();
+      if (resp.mailto_url) {
+        const openNative = document.createElement('a');
+        openNative.href = resp.mailto_url;
+      }
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
 // 5. COTIZACIONES
 export async function renderCotizaciones(container, ctx) {
   container.innerHTML = `
     <div class="card">
       <div class="card-head">
         <h2 class="card-title">Gestión de Cotizaciones</h2>
-        <button class="btn btn-primary" id="newQuoteBtn">Nueva Cotización</button>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="btn btn-secondary" id="contactAdvisorBtn">Correo al Asesor</button>
+          <button class="btn btn-primary" id="newQuoteBtn">Nueva Cotización</button>
+        </div>
       </div>
       <div id="quotesBox">${loadingHtml()}</div>
     </div>
@@ -691,11 +851,15 @@ export async function renderCotizaciones(container, ctx) {
     const meta = paginate(filtered, page, 10);
     box.innerHTML = `
       <div class="table-wrap"><table>
-        <thead><tr><th>ID</th><th>Cliente</th><th>SKU / Cant.</th><th>Existencias</th><th>Precio</th><th>Vigencia</th><th>Estado</th><th>IA (Make/Gemini)</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>ID</th><th>Cliente</th><th>SKU / Cant.</th><th>Existencias</th><th>Precio</th><th>Vigencia</th><th>Estado</th><th>IA / Mensajes</th><th>Acciones</th></tr></thead>
         <tbody>
           ${meta.slice.map((q) => {
             const closed = q.estado === 'Ganada' || q.estado === 'Perdida';
             const pill = q.estado === 'Ganada' ? 'pill-success' : q.estado === 'Perdida' ? 'pill-danger' : q.estado === 'Respondida' ? 'pill-info' : 'pill-warning';
+            const iaBlock = q.urgencia ? `<strong>${esc(q.urgencia)}</strong><br/><span class="muted">${esc((q.borrador_ia || '').slice(0, 50))}</span>` : '';
+            const counterBlock = q.contrarespuesta_cliente
+              ? `<div style="margin-top:0.25rem;font-size:0.78rem;color:#1D5CE5;"><strong>Cliente:</strong> ${esc(q.contrarespuesta_cliente)}</div>`
+              : '';
             return `
               <tr>
                 <td><code>${esc(q.id_cotizacion)}</code></td>
@@ -705,13 +869,18 @@ export async function renderCotizaciones(container, ctx) {
                 <td>${q.precio_cotizado ? cop(q.precio_cotizado) : '<span class="muted">Pendiente</span>'}</td>
                 <td>${fmtDate(q.vigencia_hasta)}</td>
                 <td><span class="pill ${pill}">${esc(q.estado)}</span></td>
-                <td>${q.urgencia ? `<strong>${esc(q.urgencia)}</strong><br/><span class="muted">${esc((q.borrador_ia || '').slice(0, 50))}</span>` : '-'}</td>
+                <td>${iaBlock || counterBlock ? `${iaBlock}${counterBlock}` : '-'}</td>
                 <td>
                   ${canManage && !closed ? `
                     <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
                       <button class="btn btn-secondary btn-sm" data-resp="${esc(q.id_cotizacion)}">Precio</button>
                       <button class="btn btn-primary btn-sm" data-win="${esc(q.id_cotizacion)}">Ganada</button>
                       <button class="btn btn-danger btn-sm" data-lose="${esc(q.id_cotizacion)}">Perdida</button>
+                    </div>
+                  ` : !canManage && !closed ? `
+                    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                      ${q.estado === 'Respondida' ? `<button class="btn btn-primary btn-sm" data-contra="${esc(q.id_cotizacion)}">Contra-responder</button>` : ''}
+                      <button class="btn btn-secondary btn-sm" data-mail-asesor="${esc(q.id_cotizacion)}" data-sku="${esc(q.sku)}">Correo</button>
                     </div>
                   ` : `<span class="muted">${esc(q.motivo_cierre || '-')}</span>`}
                 </td>
@@ -752,8 +921,49 @@ export async function renderCotizaciones(container, ctx) {
     box.querySelectorAll('[data-lose]').forEach((b) => {
       b.addEventListener('click', () => openCloseModal(b.dataset.lose, 'Perdida', load));
     });
+    box.querySelectorAll('[data-contra]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const body = openModal(`Contra-responder Cotización — ${b.dataset.contra}`, `
+          <form id="contraForm" class="form-stack">
+            <label>Tu respuesta o comentario para el asesor *
+              <textarea id="crMsg" rows="3" required minlength="3" placeholder="Ej. ¿Es posible un descuento por compra de 2 juegos o entrega hoy?"></textarea>
+            </label>
+            <label>Precio sugerido (COP, opcional)
+              <input type="number" id="crPrecio" min="1" placeholder="Opcional" />
+            </label>
+            <button type="submit" class="btn btn-primary">Enviar contrarrespuesta</button>
+          </form>
+        `);
+        body.querySelector('#contraForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = e.target.querySelector('button[type="submit"]');
+          btn.disabled = true;
+          try {
+            const pVal = body.querySelector('#crPrecio').value;
+            await api(`/api/cotizaciones/${encodeURIComponent(b.dataset.contra)}/contrarespuesta`, {
+              method: 'POST',
+              body: JSON.stringify({
+                mensaje: body.querySelector('#crMsg').value,
+                precio_sugerido: pVal ? Number(pVal) : null,
+              }),
+            });
+            toast('Contrarrespuesta enviada al asesor', 'success');
+            closeModal();
+            await load();
+          } catch (err) {
+            toast(err.message, 'error');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+    });
+    box.querySelectorAll('[data-mail-asesor]').forEach((b) => {
+      b.addEventListener('click', () => openEmailAdvisorModal({ cotizacion_id: b.dataset.mailAsesor, sku: b.dataset.sku }));
+    });
   }
 
+  container.querySelector('#contactAdvisorBtn').addEventListener('click', () => openEmailAdvisorModal());
   container.querySelector('#newQuoteBtn').addEventListener('click', () => openNewQuoteModal(ctx, '', load));
 
   await load();

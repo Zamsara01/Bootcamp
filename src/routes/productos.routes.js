@@ -10,7 +10,7 @@ router.use(authenticate);
 
 router.get('/', productosController.list);
 router.get('/:sku', productosController.getBySku);
-router.post('/', requireRole('gerencia'), productosController.create);
+router.post('/', requireRole('asesor', 'gerencia'), productosController.create);
 router.put('/:sku', requireRole('gerencia'), productosController.update);
 router.patch('/:sku/precio', requireRole('gerencia'), productosController.patchPrice);
 router.post('/:sku/imagen', requireRole('gerencia'), uploadProductImage, productosController.uploadImage);

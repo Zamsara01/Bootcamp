@@ -58,7 +58,7 @@ async function createProduct(input, actor) {
   const categoria = String(input.categoria || '').trim();
   const marca = String(input.marca || '').trim();
   const precioNum = Number(input.precio_cop);
-  const costoNum = Number(input.costo_promedio_cop || 0);
+  const costoNum = actor.rol === 'gerencia' ? Number(input.costo_promedio_cop || 0) : 0;
 
   if (!sku || !producto || !categoria || !marca) {
     throw new AppError(400, 'sku, producto, categoria y marca son obligatorios', 'INVALID_PRODUCT');
@@ -78,7 +78,7 @@ async function createProduct(input, actor) {
 
     const { values } = await getPolicies(client);
     const margen = calculateGrossMargin(precioNum, costoNum);
-    if (costoNum > 0 && margen < values.margen_minimo && input.allow_margin_override !== true) {
+    if (costoNum > 0 && margen < values.margen_minimo && !(input.allow_margin_override === true && actor.rol === 'gerencia')) {
       const minimoSugerido = calculateMinimumAllowedPrice(costoNum, values.margen_minimo);
       throw new AppError(
         422,
