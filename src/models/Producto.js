@@ -1,7 +1,11 @@
 const { getPool } = require('../config/database');
+const { SEARCH_WEIGHTS } = require('../services/searchQueryService');
 
 const Producto = {
-  async findAllFiltered({ marca, categoria, compatibilidad, q, includeInactive = false } = {}, dbClient = null) {
+  async findAllFiltered(
+    { marca, categoria, compatibilidad, q, searchCtx = null, includeInactive = false, limit = null, offset = 0 } = {},
+    dbClient = null
+  ) {
     const client = dbClient || getPool();
     const conditions = [];
     const params = [];
@@ -11,17 +15,78 @@ const Producto = {
     }
     if (marca) {
       params.push(`%${marca.trim()}%`);
-      conditions.push(`p.marca ILIKE $${params.length}`);
+      conditions.push(`unaccent(p.marca) ILIKE unaccent($${params.length})`);
     }
     if (categoria) {
       params.push(`%${categoria.trim()}%`);
-      conditions.push(`p.categoria ILIKE $${params.length}`);
+      conditions.push(`unaccent(p.categoria) ILIKE unaccent($${params.length})`);
     }
     if (compatibilidad) {
       params.push(`%${compatibilidad.trim()}%`);
-      conditions.push(`p.compatibilidad ILIKE $${params.length}`);
+      conditions.push(`unaccent(COALESCE(p.compatibilidad, '')) ILIKE unaccent($${params.length})`);
     }
-    if (q) {
+
+    let scoreExpr = '0::numeric';
+    let orderExpr = 'p.sku ASC';
+
+    if (searchCtx && searchCtx.cleanQuery) {
+      params.push(searchCtx.cleanQuery);
+      const qIdx = params.length;
+
+      params.push(`%${searchCtx.cleanQuery}%`);
+      const qLikeIdx = params.length;
+
+      params.push(searchCtx.tokens);
+      const tokensIdx = params.length;
+
+      params.push(searchCtx.singularTokens || searchCtx.tokens);
+      const singIdx = params.length;
+
+      params.push(searchCtx.expandedTerms);
+      const expIdx = params.length;
+
+      const blobExpr = `unaccent(lower(
+        p.sku || ' ' || COALESCE(p.referencia_fabricante, '') || ' ' ||
+        p.producto || ' ' || p.marca || ' ' || p.categoria || ' ' ||
+        COALESCE(p.compatibilidad, '') || ' ' || COALESCE(p.especificacion, '')
+      ))`;
+
+      const simExpr = `GREATEST(
+        similarity(unaccent(lower(p.producto)), unaccent($${qIdx})),
+        similarity(unaccent(lower(p.marca)), unaccent($${qIdx})),
+        similarity(unaccent(lower(COALESCE(p.referencia_fabricante, ''))), unaccent($${qIdx})),
+        word_similarity(unaccent($${qIdx}), unaccent(lower(p.producto)))
+      )`;
+
+      scoreExpr = `(
+        CASE WHEN unaccent(lower(p.sku)) = unaccent($${qIdx})
+               OR unaccent(lower(COALESCE(p.referencia_fabricante, ''))) = unaccent($${qIdx})
+             THEN ${SEARCH_WEIGHTS.EXACT_SKU_REF} ELSE 0 END
+        + CASE WHEN unaccent(lower(p.producto)) = unaccent($${qIdx})
+               THEN ${SEARCH_WEIGHTS.EXACT_NAME} ELSE 0 END
+        + CASE WHEN unaccent(lower(p.marca)) = unaccent($${qIdx})
+               THEN ${SEARCH_WEIGHTS.EXACT_BRAND} ELSE 0 END
+        + CASE WHEN array_length($${tokensIdx}::text[], 1) > 0
+                AND NOT EXISTS (
+                  SELECT 1 FROM unnest($${tokensIdx}::text[], $${singIdx}::text[]) AS t(tk, sing)
+                  WHERE ${blobExpr} NOT LIKE '%' || t.tk || '%'
+                    AND ${blobExpr} NOT LIKE '%' || t.sing || '%'
+                )
+               THEN ${SEARCH_WEIGHTS.PARTIAL_NAME_ALL_TOKENS} ELSE 0 END
+        + CASE WHEN ${blobExpr} LIKE unaccent($${qLikeIdx})
+               THEN ${SEARCH_WEIGHTS.PARTIAL_FIELD_FRAGMENT} ELSE 0 END
+        + CASE WHEN ${simExpr} >= 0.22
+               THEN ROUND((${simExpr} * ${SEARCH_WEIGHTS.TRGM_MAX})::numeric, 2) ELSE 0 END
+        + LEAST(${SEARCH_WEIGHTS.SEMANTIC_MAX}, (
+            SELECT COALESCE(COUNT(*), 0) * ${SEARCH_WEIGHTS.SEMANTIC_PER_TERM}
+            FROM unnest($${expIdx}::text[]) AS syn
+            WHERE ${blobExpr} LIKE '%' || syn || '%'
+          ))
+      )`;
+
+      conditions.push(`${scoreExpr} >= ${SEARCH_WEIGHTS.MIN_THRESHOLD}`);
+      orderExpr = `relevancia_score DESC, p.sku ASC`;
+    } else if (q) {
       params.push(`%${q.trim()}%`);
       conditions.push(
         `(p.sku ILIKE $${params.length} OR p.producto ILIKE $${params.length} OR p.marca ILIKE $${params.length} OR p.compatibilidad ILIKE $${params.length})`
@@ -29,13 +94,24 @@ const Producto = {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    let limitOffset = '';
+    if (limit !== null && Number(limit) > 0) {
+      params.push(Number(limit));
+      const limIdx = params.length;
+      params.push(Math.max(0, Number(offset) || 0));
+      const offIdx = params.length;
+      limitOffset = `LIMIT $${limIdx} OFFSET $${offIdx}`;
+    }
+
     const { rows } = await client.query(
       `SELECT p.*, i.ubicacion, i.stock_registrado, i.stock_fisico, i.stock_minimo,
-              i.tiempo_reposicion_dias, i.costo_promedio_cop, i.ultima_actualizacion_hoja, i.fecha_conteo_fisico
+              i.tiempo_reposicion_dias, i.costo_promedio_cop, i.ultima_actualizacion_hoja, i.fecha_conteo_fisico,
+              ${scoreExpr} AS relevancia_score
        FROM productos p
        LEFT JOIN inventario i ON i.sku = p.sku
        ${whereClause}
-       ORDER BY p.sku ASC`,
+       ORDER BY ${orderExpr}
+       ${limitOffset}`,
       params
     );
     return rows;

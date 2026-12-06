@@ -5,11 +5,8 @@ const { withTransaction } = require('../config/database');
 const Producto = require('../models/Producto');
 const { AppError } = require('../utils/errors');
 const { sanitizeProductByRole } = require('../middlewares/rbac');
-const {
-  getPolicies,
-  calculateGrossMargin,
-  calculateMinimumAllowedPrice,
-} = require('./policyService');
+const { getPolicies, calculateGrossMargin, calculateMinimumAllowedPrice } = require('./policyService');
+const { expandSearchQuery, classifyAndHighlightMatch } = require('./searchQueryService');
 const { recordAudit } = require('./auditService');
 
 function deleteStoredImageFile(imagenUrl) {
@@ -28,8 +25,23 @@ function deleteStoredImageFile(imagenUrl) {
 
 async function listProducts(filters = {}, rol) {
   const includeInactive = rol === 'gerencia' && filters.includeInactive !== false;
-  const rows = await Producto.findAllFiltered({ ...filters, includeInactive });
-  return rows.map((r) => sanitizeProductByRole(r, rol));
+  const searchCtx = filters.q ? expandSearchQuery(filters.q) : null;
+  const rows = await Producto.findAllFiltered({
+    ...filters,
+    searchCtx,
+    includeInactive,
+  });
+
+  return rows.map((r) => {
+    const sanitized = sanitizeProductByRole(r, rol);
+    if (searchCtx && searchCtx.cleanQuery) {
+      const meta = classifyAndHighlightMatch(r, searchCtx, r.relevancia_score);
+      sanitized.relevancia_score = meta.relevancia_score;
+      sanitized.tipo_coincidencia = meta.tipo_coincidencia;
+      sanitized.terminos_coincidentes = meta.terminos_coincidentes;
+    }
+    return sanitized;
+  });
 }
 
 async function getProductBySku(sku, rol) {

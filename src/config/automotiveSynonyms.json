@@ -1,0 +1,56 @@
+{
+  "synonyms": {
+    "balata": ["pastillas de freno", "frenos"],
+    "balatas": ["pastillas de freno", "frenos"],
+    "pastilla": ["pastillas de freno", "frenos"],
+    "pastillas": ["pastillas de freno", "frenos"],
+    "rotor": ["disco de freno", "frenos"],
+    "discos": ["disco de freno", "frenos"],
+    "amortiguador": ["suspension", "amortiguador delantero"],
+    "amortiguadores": ["suspension", "amortiguador delantero"],
+    "suspension": ["amortiguador", "rotula de direccion"],
+    "rotula": ["suspension", "direccion"],
+    "alternador": ["generador electrico", "electrico"],
+    "generador": ["alternador", "electrico"],
+    "generador electrico": ["alternador", "electrico"],
+    "acumulador": ["bateria", "electrico"],
+    "bateria": ["acumulador", "electrico"],
+    "radiador": ["sistema de refrigeracion", "refrigeracion", "termostato"],
+    "termostato": ["sistema de refrigeracion", "refrigeracion", "radiador"],
+    "refrigerante": ["refrigeracion", "radiador", "termostato"],
+    "bomba de gasolina": ["bomba de combustible", "filtro de combustible", "combustible"],
+    "bomba de combustible": ["bomba de gasolina", "filtro de combustible", "combustible"],
+    "combustible": ["filtro de combustible"],
+    "aire": ["filtro de aire"],
+    "aceite": ["filtro de aceite"],
+    "distribucion": ["kit de distribucion", "correa"],
+    "correa": ["kit de distribucion"],
+    "tiempo": ["kit de distribucion"]
+  },
+  "functionalConcepts": [
+    {
+      "patterns": ["enfria el motor", "enfriar el motor", "calentamiento", "sobrecalentamiento", "temperatura del motor", "sistema de refrigeracion"],
+      "terms": ["radiador", "termostato", "refrigeracion"]
+    },
+    {
+      "patterns": ["frenar", "detener el vehiculo", "ruido al frenar", "chillido frenos", "sistema de frenos"],
+      "terms": ["pastillas de freno", "disco de freno", "frenos"]
+    },
+    {
+      "patterns": ["absorber golpes", "baches", "estabilidad", "rebote", "direccional"],
+      "terms": ["amortiguador", "rotula", "suspension"]
+    },
+    {
+      "patterns": ["carga electrica", "encender", "arranque", "sin corriente", "alterna corriente"],
+      "terms": ["bateria", "alternador", "electrico"]
+    },
+    {
+      "patterns": ["limpiar aire", "limpiar aceite", "impurezas combustible", "filtrar"],
+      "terms": ["filtro de aire", "filtro de aceite", "filtro de combustible", "filtros"]
+    },
+    {
+      "patterns": ["sincronizar motor", "correa de tiempo"],
+      "terms": ["kit de distribucion"]
+    }
+  ]
+}

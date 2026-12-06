@@ -16,6 +16,8 @@ async function list(req, res, next) {
         categoria: req.query.categoria,
         compatibilidad: req.query.compatibilidad,
         q: req.query.q,
+        limit: req.query.limit,
+        offset: req.query.offset,
       },
       req.user.rol
     );

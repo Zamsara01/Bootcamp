@@ -120,6 +120,40 @@ export async function renderDashboard(container, ctx) {
 
 const PLACEHOLDER_IMG = '/assets/images/producto-placeholder.svg';
 
+function toAccentInsensitivePattern(term) {
+  const map = {
+    a: '[aáàäâ]',
+    e: '[eéèëê]',
+    i: '[iíìïî]',
+    o: '[oóòöô]',
+    u: '[uúùüû]',
+    n: '[nñ]',
+  };
+  return term
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[aeioun]/gi, (ch) => map[ch.toLowerCase()] || ch);
+}
+
+function highlightMatches(text, terms = []) {
+  const safe = esc(text || '');
+  if (!safe || !Array.isArray(terms) || terms.length === 0) return safe;
+  const escapedTerms = terms
+    .map((t) => String(t || '').trim())
+    .filter((t) => t.length >= 2)
+    .sort((a, b) => b.length - a.length)
+    .map(toAccentInsensitivePattern);
+  if (escapedTerms.length === 0) return safe;
+  const re = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
+  return safe.replace(re, '<mark style="background:#fef3c7;color:#191B23;padding:0 2px;border-radius:2px;">$1</mark>');
+}
+
+function matchBadgeHtml(tipo) {
+  if (!tipo) return '';
+  if (tipo === 'exacta') return '<span class="pill pill-success">Exacta</span>';
+  if (tipo === 'parcial') return '<span class="pill pill-info">Parcial</span>';
+  return '<span class="pill pill-warning">Relacionado</span>';
+}
+
 function bindImagePreview(inputEl, imgEl) {
   if (!inputEl || !imgEl) return;
   inputEl.addEventListener('change', () => {
@@ -135,11 +169,11 @@ function bindImagePreview(inputEl, imgEl) {
 export async function renderProductos(container, ctx) {
   const isGerencia = ctx.user.rol === 'gerencia';
   container.innerHTML = `
-    <div class="relative rounded-md overflow-hidden bg-[#0A0C10] text-white mb-5 border border-[#262A36]">
+    <div class="relative rounded-md overflow-hidden bg-[#0A0C10] text-white mb-5 border border-[#262A36] min-h-[320px] lg:min-h-[380px] flex flex-col justify-between">
       <img src="/assets/images/catalogo_carsystem_hero.jpeg" alt="Catálogo de repuestos CarSystem"
-        class="absolute inset-0 w-full h-full object-cover opacity-45" />
-      <div class="absolute inset-0 bg-gradient-to-r from-[#0A0C10]/95 via-[#0A0C10]/75 to-transparent"></div>
-      <div class="relative z-10 p-6 lg:p-8 flex flex-col gap-4">
+        class="absolute inset-0 w-full h-full object-cover object-center opacity-65" />
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0A0C10]/90 via-[#0A0C10]/55 to-transparent"></div>
+      <div class="relative z-10 p-6 lg:p-10 flex-1 flex flex-col justify-between gap-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="max-w-xl">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm bg-[#141720] border border-[#262A36] text-xs font-semibold text-[#A1A7B8] mb-2">
@@ -153,16 +187,18 @@ export async function renderProductos(container, ctx) {
         </div>
 
         <form id="prodFilterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-          <input type="text" id="fQ" placeholder="Buscar SKU o repuesto..." value="${esc(ctx.search || '')}"
+          <input type="text" id="fQ" placeholder="Buscar nombre, SKU, referencia, sinónimo o función..." value="${esc(ctx.search || '')}"
             class="rounded-sm bg-[#141720] border border-[#262A36] text-white placeholder:text-[#A1A7B8] text-sm px-3 py-2" />
           <input type="text" id="fMarca" placeholder="Marca (ej. Frenotec)"
             class="rounded-sm bg-[#141720] border border-[#262A36] text-white placeholder:text-[#A1A7B8] text-sm px-3 py-2" />
           <select id="fCat" class="rounded-sm bg-[#141720] border border-[#262A36] text-white text-sm px-3 py-2">
             <option value="">Todas las categorías</option>
             <option value="Frenos">Frenos</option>
+            <option value="Motor">Motor</option>
             <option value="Suspensión">Suspensión</option>
-            <option value="Filtración">Filtración</option>
             <option value="Eléctrico">Eléctrico</option>
+            <option value="Refrigeración">Refrigeración</option>
+            <option value="Filtros">Filtros</option>
           </select>
           <input type="text" id="fComp" placeholder="Vehículo / Año (ej. Mazda 3)"
             class="rounded-sm bg-[#141720] border border-[#262A36] text-white placeholder:text-[#A1A7B8] text-sm px-3 py-2" />
@@ -177,9 +213,11 @@ export async function renderProductos(container, ctx) {
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="">Todos</button>
         <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Frenos">Frenos</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Motor">Motor</button>
         <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Suspensión">Suspensión</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Filtración">Filtración</button>
         <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Eléctrico">Eléctrico</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Refrigeración">Refrigeración</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Filtros">Filtros</button>
       </div>
       <span id="catCountLabel" class="muted"></span>
     </div>
@@ -204,30 +242,38 @@ export async function renderProductos(container, ctx) {
     container.querySelector('#catCountLabel').textContent = `${productos.length} referencias encontradas`;
 
     if (productos.length === 0) {
-      box.innerHTML = emptyHtml('No se encontraron productos con esos filtros.');
+      box.innerHTML = emptyHtml(
+        q
+          ? `No encontramos coincidencias suficientemente relevantes para "${q}". Prueba con el SKU, marca, referencia o función de la pieza (ej. "enfría el motor", "balatas").`
+          : 'No se encontraron productos con esos filtros.'
+      );
       return;
     }
 
     const meta = paginate(productos, page, 12);
     box.innerHTML = `
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-        ${meta.slice.map((p) => `
+        ${meta.slice.map((p) => {
+          const terms = p.terminos_coincidentes || [];
+          return `
           <article class="bg-white border border-[#D9DCE8] rounded p-4 flex flex-col justify-between gap-3 hover:border-[#1D5CE5] transition-colors ${!p.activo ? 'opacity-65' : ''}">
             <div class="flex flex-col gap-2">
-              <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center justify-between gap-1 flex-wrap">
                 <span class="pill ${p.stock_fisico > 0 ? 'pill-success' : 'pill-danger'}">
                   ${p.stock_fisico > 0 ? `Stock: ${p.stock_fisico}` : 'Sin stock'}
                 </span>
+                ${matchBadgeHtml(p.tipo_coincidencia)}
                 ${!p.activo ? '<span class="pill pill-warning">Inactivo</span>' : ''}
-                <code>${esc(p.sku)}</code>
+                <code>${highlightMatches(p.sku, terms)}</code>
               </div>
               <div class="h-40 bg-[#F8FAFC] border border-[#E2E8F0] rounded flex items-center justify-center p-2 overflow-hidden">
                 <img src="${esc(p.imagen_url || PLACEHOLDER_IMG)}" alt="${esc(p.producto)}"
                   class="max-h-full max-w-full object-contain" />
               </div>
-              <div class="text-xs font-semibold text-[#1D5CE5] uppercase tracking-wide">${esc(p.marca)} &middot; ${esc(p.categoria)}</div>
-              <h3 class="font-semibold text-[15px] text-[#191B23] m-0 leading-snug">${esc(p.producto)}</h3>
-              <p class="text-xs text-[#434655] m-0">${esc(p.compatibilidad || p.especificacion || '')}</p>
+              <div class="text-xs font-semibold text-[#1D5CE5] uppercase tracking-wide">${highlightMatches(p.marca, terms)} &middot; ${highlightMatches(p.categoria, terms)}</div>
+              <h3 class="font-semibold text-[15px] text-[#191B23] m-0 leading-snug">${highlightMatches(p.producto, terms)}</h3>
+              ${p.referencia_fabricante ? `<div class="text-[11px] font-mono text-[#737686]">Ref: ${highlightMatches(p.referencia_fabricante, terms)}</div>` : ''}
+              <p class="text-xs text-[#434655] m-0">${highlightMatches(p.compatibilidad || p.especificacion || '', terms)}</p>
             </div>
             <footer class="flex flex-col gap-2 pt-3 border-t border-[#D9DCE8]">
               <div class="flex items-end justify-between">
@@ -241,7 +287,8 @@ export async function renderProductos(container, ctx) {
               ${isGerencia ? `<button type="button" class="btn btn-ghost btn-sm btn-block" data-edit-prod="${esc(p.sku)}">Editar producto</button>` : ''}
             </footer>
           </article>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     `;
 

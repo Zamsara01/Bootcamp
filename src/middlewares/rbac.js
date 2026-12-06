@@ -41,6 +41,16 @@ function sanitizeProductByRole(row, rol) {
     stock_fisico: Number(row.stock_fisico || 0),
   };
 
+  if (row.relevancia_score !== undefined) {
+    base.relevancia_score = Number(row.relevancia_score);
+  }
+  if (row.tipo_coincidencia !== undefined) {
+    base.tipo_coincidencia = row.tipo_coincidencia;
+  }
+  if (row.terminos_coincidentes !== undefined) {
+    base.terminos_coincidentes = row.terminos_coincidentes;
+  }
+
   if (rol === 'gerencia') {
     const costo = Number(row.costo_promedio_cop || 0);
     const precio = Number(row.precio_cop || 0);

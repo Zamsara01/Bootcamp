@@ -58,6 +58,8 @@ function mountStaticIcons() {
   document.getElementById('closeSidebarBtn').innerHTML = icons.close;
   document.getElementById('modalCloseBtn').innerHTML = icons.close;
   document.getElementById('logoutIcon').innerHTML = icons.logout;
+  document.getElementById('sidebarProfileIcon').innerHTML = icons.user;
+  document.getElementById('sidebarLogoutIcon').innerHTML = icons.logout;
 }
 
 function showAuthView(mode = 'login', push = true) {
@@ -86,15 +88,30 @@ function toggleSidebar(open) {
 function buildSidebar() {
   const nav = document.getElementById('sidebarNav');
   const allowed = NAV_ITEMS.filter((item) => item.roles.includes(state.user.rol));
-  nav.innerHTML = allowed
-    .map(
-      (item) => `
+  const homeMod = state.user.rol === 'cliente' ? 'productos' : 'dashboard';
+
+  nav.innerHTML = `
+    <div class="sidebar-section-label">Principal</div>
+    <button class="nav-item" id="sidebarHomeBtn">
+      <span class="nav-icon">${icons.home}</span>
+      <span>Inicio</span>
+    </button>
+    <div class="sidebar-section-label">Módulos</div>
+    ${allowed
+      .map(
+        (item) => `
       <button class="nav-item ${state.activeModule === item.id ? 'active' : ''}" data-mod="${item.id}">
         <span class="nav-icon">${icons[item.id]}</span>
         <span>${item.label}</span>
       </button>`
-    )
-    .join('');
+      )
+      .join('')}
+  `;
+
+  nav.querySelector('#sidebarHomeBtn').addEventListener('click', () => {
+    toggleSidebar(false);
+    navigate(homeMod);
+  });
 
   nav.querySelectorAll('[data-mod]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -295,6 +312,14 @@ document.querySelectorAll('[data-quick-email]').forEach((b) => {
 });
 
 document.getElementById('logoutBtn').addEventListener('click', logout);
+document.getElementById('sidebarLogoutBtn').addEventListener('click', () => {
+  toggleSidebar(false);
+  logout();
+});
+document.getElementById('sidebarProfileBtn').addEventListener('click', () => {
+  toggleSidebar(false);
+  document.getElementById('profileBtn').click();
+});
 document.getElementById('openSidebarBtn').addEventListener('click', () => toggleSidebar(true));
 document.getElementById('closeSidebarBtn').addEventListener('click', () => toggleSidebar(false));
 document.getElementById('sidebarOverlay').addEventListener('click', () => toggleSidebar(false));

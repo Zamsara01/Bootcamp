@@ -399,3 +399,36 @@ test('IA Autopartes: protección de endpoints, rechazo de archivos, flujo conoci
 
   setVisionProvider(null);
 });
+
+test('Búsqueda híbrida en catálogo: exacta, sinónimos, descripción funcional, errores ortográficos y sin resultados', async () => {
+  const exact = await request(app)
+    .get('/api/productos?q=FR-101')
+    .set('Authorization', `Bearer ${clienteToken}`);
+  assert.equal(exact.status, 200);
+  assert.equal(exact.body.productos[0].sku, 'FR-101');
+  assert.equal(exact.body.productos[0].tipo_coincidencia, 'exacta');
+
+  const syn = await request(app)
+    .get('/api/productos?q=balatas')
+    .set('Authorization', `Bearer ${clienteToken}`);
+  assert.equal(syn.status, 200);
+  assert.ok(syn.body.productos.some((p) => p.sku === 'FR-101'));
+
+  const func = await request(app)
+    .get('/api/productos?q=pieza%20que%20enfria%20el%20motor')
+    .set('Authorization', `Bearer ${clienteToken}`);
+  assert.equal(func.status, 200);
+  assert.ok(func.body.productos.some((p) => p.sku === 'RE-501'));
+
+  const typo = await request(app)
+    .get('/api/productos?q=amortigudor')
+    .set('Authorization', `Bearer ${clienteToken}`);
+  assert.equal(typo.status, 200);
+  assert.ok(typo.body.productos.some((p) => p.sku === 'SU-301'));
+
+  const empty = await request(app)
+    .get('/api/productos?q=zzzz_no_existe_999')
+    .set('Authorization', `Bearer ${clienteToken}`);
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.productos.length, 0);
+});
