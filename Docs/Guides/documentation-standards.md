@@ -16,9 +16,10 @@ Este documento define las reglas para crear, organizar y mantener la documentaci
 | `.specify/memory/constitution.md` | Principios rectores, estándares transversales y gobernanza del proyecto. | Requisitos de una funcionalidad puntual. |
 | `specs/NNN-<feature>/` | Artefactos SDD por funcionalidad: `spec.md`, `plan.md`, `tasks.md`, `research.md`, `data-model.md`, `contracts/`. | Documentación general del repositorio o guías de uso globales. |
 | `Docs/Architecture/` | Visión global de arquitectura, diagramas de sistema y límites entre módulos. | Listas de tareas o historias de usuario. |
-| `Docs/Research/` | Estudios técnicos, pruebas de concepto y comparativas transversales. | Decisiones finales aprobadas (estas pasan a `Docs/Decisions/`). |
+| `Docs/Research/` | Estudios técnicos, pruebas de concepto, comparativas transversales e insumos de partida (`Docs/Research/insumos/`). | Decisiones finales aprobadas (estas pasan a `Docs/Decisions/`). |
 | `Docs/Decisions/` | Architecture Decision Records (`ADR-NNN-<titulo>.md`) con contexto, alternativas y justificación. | Especificaciones funcionales de producto. |
 | `Docs/Guides/` | Guías operativas, estándares de equipo y manuales de contribución. | Código fuente o configuraciones locales privadas. |
+| `data/raw/` | Datasets y bases de datos fuente originales (CSV, etc.). | Documentación narrativa o especificaciones funcionales. |
 
 ## 3. Numeración Secuencial
 

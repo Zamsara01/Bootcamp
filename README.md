@@ -12,9 +12,10 @@ Proyecto inicializado con **Spec-Driven Development (SDD)** mediante **GitHub Sp
 | `.agents/skills/` | Habilidades SDD integradas para el agente de IA (Antigravity). |
 | `specs/` | Especificaciones funcionales, planes técnicos y listas de tareas por funcionalidad (`NNN-<nombre>/`). |
 | `Docs/Architecture/` | Documentación técnica de arquitectura del sistema. |
-| `Docs/Research/` | Investigaciones técnicas, análisis de viabilidad y comparativas. |
+| `Docs/Research/` | Investigaciones técnicas, análisis de viabilidad e insumos de partida (`Docs/Research/insumos/`). |
 | `Docs/Decisions/` | Architecture Decision Records (ADRs) con las decisiones técnicas justificadas. |
 | `Docs/Guides/` | Guías operativas y estándares del proyecto (incluye [estándares de documentación](Docs/Guides/documentation-standards.md)). |
+| `data/raw/` | Conjuntos de datos y bases de datos fuente en formato CSV sin modificar. |
 | `AGENTS.md` | Reglas y flujo de trabajo obligatorio para agentes de IA en este repositorio. |
 
 ## Flujo de Trabajo SDD (GitHub Spec Kit)
