@@ -16,7 +16,11 @@ export function setUnauthorizedHandler(fn) {
 }
 
 export async function api(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const headers = {
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(options.headers || {}),
+  };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
 
   const res = await fetch(path, { ...options, headers });

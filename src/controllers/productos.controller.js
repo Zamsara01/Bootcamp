@@ -1,36 +1,12 @@
 const {
   listProducts,
   getProductBySku,
+  createProduct,
+  updateProduct,
   updateProductPrice,
+  setProductImage,
+  removeProductImage,
 } = require('../services/productoService');
-
-async function listPublic(req, res, next) {
-  try {
-    const productos = await listProducts(
-      {
-        marca: req.query.marca,
-        categoria: req.query.categoria,
-        compatibilidad: req.query.compatibilidad,
-        q: req.query.q,
-      },
-      'cliente'
-    );
-    const publico = productos.map((p) => ({
-      sku: p.sku,
-      producto: p.producto,
-      categoria: p.categoria,
-      precio_cop: p.precio_cop,
-      marca: p.marca,
-      compatibilidad: p.compatibilidad,
-      especificacion: p.especificacion,
-      garantia_meses: p.garantia_meses,
-      disponible: p.disponible,
-    }));
-    res.json({ productos: publico });
-  } catch (err) {
-    next(err);
-  }
-}
 
 async function list(req, res, next) {
   try {
@@ -58,6 +34,24 @@ async function getBySku(req, res, next) {
   }
 }
 
+async function create(req, res, next) {
+  try {
+    const producto = await createProduct(req.body || {}, req.user);
+    res.status(201).json({ producto });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function update(req, res, next) {
+  try {
+    const producto = await updateProduct(req.params.sku, req.body || {}, req.user);
+    res.json({ producto });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function patchPrice(req, res, next) {
   try {
     const producto = await updateProductPrice(
@@ -72,4 +66,30 @@ async function patchPrice(req, res, next) {
   }
 }
 
-module.exports = { listPublic, list, getBySku, patchPrice };
+async function uploadImage(req, res, next) {
+  try {
+    const producto = await setProductImage(req.params.sku, req.uploadedImage, req.user);
+    res.json({ producto });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function deleteImage(req, res, next) {
+  try {
+    const producto = await removeProductImage(req.params.sku, req.user);
+    res.json({ producto });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  list,
+  getBySku,
+  create,
+  update,
+  patchPrice,
+  uploadImage,
+  deleteImage,
+};

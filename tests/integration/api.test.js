@@ -219,3 +219,106 @@ test('Spec 004: Administración dinámica de políticas y auditoría', async () 
   assert.equal(aud.status, 200);
   assert.ok(aud.body.auditoria.length >= 2);
 });
+
+test('Catálogo: edición completa por gerencia, RBAC vendedor/anónimo, carga de imagen y auditoría', async () => {
+  const pngBuf = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+
+  // 1. Usuario sin autenticación no puede modificar productos
+  const noAuthEdit = await request(app)
+    .put('/api/productos/FR-101')
+    .send({ producto: 'Hack' });
+  assert.equal(noAuthEdit.status, 401);
+
+  // 2. Vendedor (asesor) no puede editar productos ni subir imágenes
+  const asesorEdit = await request(app)
+    .put('/api/productos/FR-101')
+    .set('Authorization', `Bearer ${asesorToken}`)
+    .send({ producto: 'Modificado por vendedor' });
+  assert.equal(asesorEdit.status, 403);
+
+  const asesorImg = await request(app)
+    .post('/api/productos/FR-101/imagen')
+    .set('Authorization', `Bearer ${asesorToken}`)
+    .attach('imagen', pngBuf, 'test.png');
+  assert.equal(asesorImg.status, 403);
+
+  // 3. Gerente puede editar detalles de un producto existente
+  const orig = await request(app)
+    .get('/api/productos/FR-101')
+    .set('Authorization', `Bearer ${gerenciaToken}`);
+  assert.equal(orig.status, 200);
+
+  const edited = await request(app)
+    .put('/api/productos/FR-101')
+    .set('Authorization', `Bearer ${gerenciaToken}`)
+    .send({ especificacion: 'Especificación actualizada en prueba' });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.body.producto.especificacion, 'Especificación actualizada en prueba');
+
+  // 4. Rechazo de archivo no permitido (ej. .exe / texto)
+  const badExt = await request(app)
+    .post('/api/productos/FR-101/imagen')
+    .set('Authorization', `Bearer ${gerenciaToken}`)
+    .attach('imagen', Buffer.from('#!/bin/sh'), 'script.sh');
+  assert.equal(badExt.status, 400);
+
+  // 5. Gerente sube imagen válida y aparece en catálogo
+  const upOk = await request(app)
+    .post('/api/productos/FR-101/imagen')
+    .set('Authorization', `Bearer ${gerenciaToken}`)
+    .attach('imagen', pngBuf, 'pastillas.png');
+  assert.equal(upOk.status, 200);
+  assert.ok(upOk.body.producto.imagen_url.startsWith('/uploads/productos/'));
+
+  const served = await request(app).get(upOk.body.producto.imagen_url);
+  assert.equal(served.status, 200);
+
+  // 6. Verificar auditoría de producto
+  const audProd = await request(app)
+    .get('/api/politicas/auditoria/logs?entidad=productos')
+    .set('Authorization', `Bearer ${gerenciaToken}`);
+  assert.equal(audProd.status, 200);
+  assert.ok(audProd.body.auditoria.some((a) => a.entidad_id === 'FR-101' && a.accion === 'UPDATE_PRODUCT_IMAGE'));
+
+  // 7. Limpiar imagen de prueba (productos sin imagen siguen funcionando)
+  const delImg = await request(app)
+    .delete('/api/productos/FR-101/imagen')
+    .set('Authorization', `Bearer ${gerenciaToken}`);
+  assert.equal(delImg.status, 200);
+  assert.equal(delImg.body.producto.imagen_url, null);
+});
+
+test('Auth Register: crea usuario como cliente, bloquea duplicados (409) y evita escalamiento de rol', async () => {
+  const email = `nuevo.${Date.now()}@carsystem.test`;
+  const res = await request(app)
+    .post('/api/auth/register')
+    .send({
+      nombre: 'Nuevo Cliente',
+      correo: email,
+      password: 'Password2026!',
+      confirmPassword: 'Password2026!',
+      rol: 'gerencia', // intento de escalamiento debe ser ignorado
+    });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.usuario.rol, 'cliente');
+  assert.ok(res.body.token);
+
+  const dup = await request(app)
+    .post('/api/auth/register')
+    .send({
+      nombre: 'Otro',
+      correo: email,
+      password: 'Password2026!',
+      confirmPassword: 'Password2026!',
+    });
+  assert.equal(dup.status, 409);
+
+  const forbidden = await request(app)
+    .put('/api/productos/FR-101')
+    .set('Authorization', `Bearer ${res.body.token}`)
+    .send({ producto: 'No permitido' });
+  assert.equal(forbidden.status, 403);
+});

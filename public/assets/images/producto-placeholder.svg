@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#F3F3FE"/>
+  <rect x="1" y="1" width="398" height="298" rx="8" stroke="#D9DCE8" stroke-width="2"/>
+  <circle cx="200" cy="132" r="44" fill="#E7E7F3" stroke="#1D5CE5" stroke-width="2.5"/>
+  <path d="M180 144h40l-4-14a4 4 0 0 0-3.8-3h-24.4a4 4 0 0 0-3.8 3l-4 14Z" stroke="#1D5CE5" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="188" cy="147" r="3" fill="#1D5CE5"/>
+  <circle cx="212" cy="147" r="3" fill="#1D5CE5"/>
+  <text x="200" y="206" text-anchor="middle" fill="#434655" font-family="sans-serif" font-size="14" font-weight="600">CarSystem · Sin fotografía</text>
+</svg>

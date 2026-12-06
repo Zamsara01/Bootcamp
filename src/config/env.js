@@ -1,3 +1,4 @@
+const path = require('path');
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -35,6 +36,8 @@ const env = {
   webhookToken: (process.env.WEBHOOK_TOKEN || '').trim() || (isProduction ? '' : 'dev-local-webhook-token-change-in-prod'),
   corsOrigin: process.env.CORS_ORIGIN || '*',
   defaultTestPassword: process.env.DEFAULT_TEST_PASSWORD || 'Carsystem2026!',
+  uploadDir: process.env.UPLOAD_DIR || path.resolve(__dirname, '../../storage/uploads'),
+  maxImageSizeBytes: Number(process.env.MAX_IMAGE_SIZE_BYTES || 2 * 1024 * 1024),
   database: getDatabaseConfig(),
 };
 

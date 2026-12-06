@@ -34,6 +34,9 @@ function sanitizeProductByRole(row, rol) {
     especificacion: row.especificacion,
     garantia_meses: Number(row.garantia_meses),
     proveedor: row.proveedor,
+    imagen_url: row.imagen_url || null,
+    activo: row.activo !== false,
+    actualizado_en: row.actualizado_en || null,
     disponible: Number(row.stock_fisico || 0) > 0,
     stock_fisico: Number(row.stock_fisico || 0),
   };

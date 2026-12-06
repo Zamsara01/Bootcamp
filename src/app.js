@@ -7,7 +7,6 @@ const { getPool } = require('./config/database');
 const { errorHandler } = require('./middlewares/errorHandler');
 
 const authRoutes = require('./routes/auth.routes');
-const publicRoutes = require('./routes/public.routes');
 const policiesRoutes = require('./routes/policies.routes');
 const productosRoutes = require('./routes/productos.routes');
 const inventarioRoutes = require('./routes/inventario.routes');
@@ -53,7 +52,6 @@ app.get('/ready', async (req, res, next) => {
 });
 
 // API REST (Arquitectura MVC)
-app.use('/api/public', publicRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/politicas', policiesRoutes);
 app.use('/api/productos', productosRoutes);
@@ -69,8 +67,24 @@ app.use('/api/seguimiento', seguimientoRoutes);
 app.use('/api/indicadores', indicadoresRoutes);
 app.use('/api', integracionesRoutes);
 
-// Views (Frontend HTML/CSS/JS servido por Express)
+// Views y archivos multimedia persistentes
+app.use('/uploads', express.static(env.uploadDir));
 app.use(express.static(path.join(__dirname, '../public')));
+
+// 404 explícito para rutas /api/* inexistentes
+app.use('/api', (req, res) => {
+  res.status(404).json({
+    error: { code: 'NOT_FOUND', message: 'Endpoint de API no encontrado' },
+  });
+});
+
+// Fallback SPA para rutas amigables del frontend (/dashboard, /catalogo, /cotizaciones, etc.)
+app.get('*', (req, res, next) => {
+  if (path.extname(req.path)) {
+    return res.status(404).end();
+  }
+  return res.sendFile(path.join(__dirname, '../public/index.html'));
+});
 
 app.use(errorHandler);
 

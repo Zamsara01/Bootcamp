@@ -19,7 +19,7 @@ COPY src ./src
 COPY public ./public
 COPY data/raw ./data/raw
 
-RUN chown -R appuser:appgroup /app
+RUN mkdir -p /app/storage/uploads/productos && chown -R appuser:appgroup /app
 USER appuser
 
 EXPOSE 8080

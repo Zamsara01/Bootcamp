@@ -4,13 +4,11 @@ const integracionesController = require('../controllers/integraciones.controller
 
 const router = express.Router();
 
-router.use(requireWebhookToken);
-
-router.post('/webhooks/appsheet/cotizaciones', integracionesController.appsheetCotizacion);
-router.post('/webhooks/make/gemini-borrador', integracionesController.makeGeminiBorrador);
-router.post('/webhooks/make/seguimiento-resultado', integracionesController.makeSeguimientoResultado);
-router.get('/integraciones/seguimiento/pendientes', integracionesController.seguimientoPendientes);
-router.post('/integraciones/seguimiento/baja', integracionesController.seguimientoBaja);
-router.get('/integraciones/base-conocimiento', integracionesController.baseConocimiento);
+router.post('/webhooks/appsheet/cotizaciones', requireWebhookToken, integracionesController.appsheetCotizacion);
+router.post('/webhooks/make/gemini-borrador', requireWebhookToken, integracionesController.makeGeminiBorrador);
+router.post('/webhooks/make/seguimiento-resultado', requireWebhookToken, integracionesController.makeSeguimientoResultado);
+router.get('/integraciones/seguimiento/pendientes', requireWebhookToken, integracionesController.seguimientoPendientes);
+router.post('/integraciones/seguimiento/baja', requireWebhookToken, integracionesController.seguimientoBaja);
+router.get('/integraciones/base-conocimiento', requireWebhookToken, integracionesController.baseConocimiento);
 
 module.exports = router;

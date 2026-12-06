@@ -36,8 +36,12 @@ services:
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-dev-local-webhook-token-change-in-prod}
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
       DEFAULT_TEST_PASSWORD: ${DEFAULT_TEST_PASSWORD:-Carsystem2026!}
+      UPLOAD_DIR: /app/storage/uploads
+    volumes:
+      - uploads_data:/app/storage/uploads
     ports:
       - "${PORT:-8080}:8080"
 
 volumes:
   pgdata:
+  uploads_data:

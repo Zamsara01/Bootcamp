@@ -118,22 +118,73 @@ export async function renderDashboard(container, ctx) {
   `;
 }
 
-// 2. PRODUCTOS
+const PLACEHOLDER_IMG = '/assets/images/producto-placeholder.svg';
+
+function bindImagePreview(inputEl, imgEl) {
+  if (!inputEl || !imgEl) return;
+  inputEl.addEventListener('change', () => {
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { imgEl.src = reader.result; };
+    reader.readAsDataURL(file);
+  });
+}
+
+// 2. CATÁLOGO (PRODUCTOS) — Estética AutoPlanet + Imágenes + Edición Gerencia
 export async function renderProductos(container, ctx) {
+  const isGerencia = ctx.user.rol === 'gerencia';
   container.innerHTML = `
-    <div class="card">
-      <div class="card-head">
-        <h2 class="card-title">Catálogo de Productos</h2>
+    <div class="relative rounded-md overflow-hidden bg-[#0A0C10] text-white mb-5 border border-[#262A36]">
+      <img src="/assets/images/catalogo_carsystem_hero.jpeg" alt="Catálogo de repuestos CarSystem"
+        class="absolute inset-0 w-full h-full object-cover opacity-45" />
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0A0C10]/95 via-[#0A0C10]/75 to-transparent"></div>
+      <div class="relative z-10 p-6 lg:p-8 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-xl">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm bg-[#141720] border border-[#262A36] text-xs font-semibold text-[#A1A7B8] mb-2">
+              <span class="w-2 h-2 rounded-full bg-[#1D5CE5]"></span>
+              Catálogo Oficial &middot; Respuesta Automática con Existencias
+            </span>
+            <h2 class="font-display text-2xl lg:text-3xl font-extrabold text-white m-0">Catálogo de Repuestos CarSystem</h2>
+            <p class="text-sm text-[#A1A7B8] mt-1 mb-0">Filtra por marca, categoría o compatibilidad de vehículo y solicita tu cotización en segundos.</p>
+          </div>
+          ${isGerencia ? `<button type="button" id="newProductBtn" class="btn btn-primary">+ Nuevo Producto</button>` : ''}
+        </div>
+
+        <form id="prodFilterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          <input type="text" id="fQ" placeholder="Buscar SKU o repuesto..." value="${esc(ctx.search || '')}"
+            class="rounded-sm bg-[#141720] border border-[#262A36] text-white placeholder:text-[#A1A7B8] text-sm px-3 py-2" />
+          <input type="text" id="fMarca" placeholder="Marca (ej. Frenotec)"
+            class="rounded-sm bg-[#141720] border border-[#262A36] text-white placeholder:text-[#A1A7B8] text-sm px-3 py-2" />
+          <select id="fCat" class="rounded-sm bg-[#141720] border border-[#262A36] text-white text-sm px-3 py-2">
+            <option value="">Todas las categorías</option>
+            <option value="Frenos">Frenos</option>
+            <option value="Suspensión">Suspensión</option>
+            <option value="Filtración">Filtración</option>
+            <option value="Eléctrico">Eléctrico</option>
+          </select>
+          <input type="text" id="fComp" placeholder="Vehículo / Año (ej. Mazda 3)"
+            class="rounded-sm bg-[#141720] border border-[#262A36] text-white placeholder:text-[#A1A7B8] text-sm px-3 py-2" />
+          <button type="submit" class="inline-flex items-center justify-center px-4 py-2 rounded-sm bg-[#1D5CE5] hover:bg-[#0044BC] text-white text-sm font-semibold transition-colors">
+            Filtrar Catálogo
+          </button>
+        </form>
       </div>
-      <form id="prodFilterForm" class="toolbar">
-        <input type="text" id="fQ" placeholder="Buscar SKU, nombre, marca..." value="${esc(ctx.search || '')}" />
-        <input type="text" id="fMarca" placeholder="Marca" />
-        <input type="text" id="fCat" placeholder="Categoría" />
-        <input type="text" id="fComp" placeholder="Compatibilidad / Año" />
-        <button type="submit" class="btn btn-primary">Filtrar</button>
-      </form>
-      <div id="prodTableBox">${loadingHtml()}</div>
     </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="">Todos</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Frenos">Frenos</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Suspensión">Suspensión</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Filtración">Filtración</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-cat-chip="Eléctrico">Eléctrico</button>
+      </div>
+      <span id="catCountLabel" class="muted"></span>
+    </div>
+
+    <div id="prodTableBox">${loadingHtml()}</div>
   `;
 
   let page = 1;
@@ -150,39 +201,78 @@ export async function renderProductos(container, ctx) {
 
     const { productos } = await api(`/api/productos?${params.toString()}`);
     const box = container.querySelector('#prodTableBox');
+    container.querySelector('#catCountLabel').textContent = `${productos.length} referencias encontradas`;
+
     if (productos.length === 0) {
       box.innerHTML = emptyHtml('No se encontraron productos con esos filtros.');
       return;
     }
-    const meta = paginate(productos, page, 10);
+
+    const meta = paginate(productos, page, 12);
     box.innerHTML = `
-      <div class="table-wrap"><table>
-        <thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Marca</th><th>Precio</th><th>Stock</th><th>Acción</th></tr></thead>
-        <tbody>
-          ${meta.slice.map((p) => `
-            <tr>
-              <td><code>${esc(p.sku)}</code></td>
-              <td><strong>${esc(p.producto)}</strong><br/><span class="muted">${esc(p.compatibilidad || '')}</span></td>
-              <td>${esc(p.categoria)}</td>
-              <td>${esc(p.marca)}</td>
-              <td>${cop(p.precio_cop)}</td>
-              <td><span class="pill ${p.stock_fisico > 0 ? 'pill-success' : 'pill-danger'}">${p.stock_fisico}</span></td>
-              <td><button class="btn btn-secondary btn-sm" data-ficha="${esc(p.sku)}">Ficha técnica</button></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+        ${meta.slice.map((p) => `
+          <article class="bg-white border border-[#D9DCE8] rounded p-4 flex flex-col justify-between gap-3 hover:border-[#1D5CE5] transition-colors ${!p.activo ? 'opacity-65' : ''}">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-1">
+                <span class="pill ${p.stock_fisico > 0 ? 'pill-success' : 'pill-danger'}">
+                  ${p.stock_fisico > 0 ? `Stock: ${p.stock_fisico}` : 'Sin stock'}
+                </span>
+                ${!p.activo ? '<span class="pill pill-warning">Inactivo</span>' : ''}
+                <code>${esc(p.sku)}</code>
+              </div>
+              <div class="h-40 bg-[#F8FAFC] border border-[#E2E8F0] rounded flex items-center justify-center p-2 overflow-hidden">
+                <img src="${esc(p.imagen_url || PLACEHOLDER_IMG)}" alt="${esc(p.producto)}"
+                  class="max-h-full max-w-full object-contain" />
+              </div>
+              <div class="text-xs font-semibold text-[#1D5CE5] uppercase tracking-wide">${esc(p.marca)} &middot; ${esc(p.categoria)}</div>
+              <h3 class="font-semibold text-[15px] text-[#191B23] m-0 leading-snug">${esc(p.producto)}</h3>
+              <p class="text-xs text-[#434655] m-0">${esc(p.compatibilidad || p.especificacion || '')}</p>
+            </div>
+            <footer class="flex flex-col gap-2 pt-3 border-t border-[#D9DCE8]">
+              <div class="flex items-end justify-between">
+                <span class="text-xs text-[#737686]">Garantía ${p.garantia_meses}m</span>
+                <span class="font-mono text-[15px] font-bold text-[#1D5CE5] tabular-nums">${cop(p.precio_cop)}</span>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" class="btn btn-secondary btn-sm flex-1" data-ficha="${esc(p.sku)}">Ver ficha</button>
+                <button type="button" class="btn btn-primary btn-sm flex-1" data-cotizar="${esc(p.sku)}">Cotizar</button>
+              </div>
+              ${isGerencia ? `<button type="button" class="btn btn-ghost btn-sm btn-block" data-edit-prod="${esc(p.sku)}">Editar producto</button>` : ''}
+            </footer>
+          </article>
+        `).join('')}
+      </div>
     `;
+
     renderPagination(box, meta, (p) => { page = p; load(); });
     box.querySelectorAll('[data-ficha]').forEach((b) => {
       b.addEventListener('click', () => openProductModal(b.dataset.ficha, ctx, load));
     });
+    box.querySelectorAll('[data-edit-prod]').forEach((b) => {
+      b.addEventListener('click', () => openEditProductModal(b.dataset.editProd, load));
+    });
+    box.querySelectorAll('[data-cotizar]').forEach((b) => {
+      b.addEventListener('click', () => openNewQuoteModal(ctx, b.dataset.cotizar, () => {
+        if (ctx.navigate) ctx.navigate('cotizaciones');
+      }));
+    });
   }
 
+  if (isGerencia) {
+    container.querySelector('#newProductBtn').addEventListener('click', () => openCreateProductModal(load));
+  }
   container.querySelector('#prodFilterForm').addEventListener('submit', (e) => {
     e.preventDefault();
     page = 1;
     load();
+  });
+  container.querySelectorAll('[data-cat-chip]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      container.querySelector('#fCat').value = chip.dataset.catChip;
+      page = 1;
+      load();
+    });
   });
   await load();
 }
@@ -192,10 +282,13 @@ async function openProductModal(sku, ctx, onUpdated) {
   const isGerencia = ctx.user.rol === 'gerencia';
   const body = openModal(`Ficha Técnica — ${producto.sku}`, `
     <div class="form-grid">
+      <div class="full-span h-48 bg-[#F8FAFC] border border-[#E2E8F0] rounded flex items-center justify-center p-3">
+        <img src="${esc(producto.imagen_url || PLACEHOLDER_IMG)}" alt="${esc(producto.producto)}" class="max-h-full max-w-full object-contain" />
+      </div>
       <div><strong>Producto:</strong><br/>${esc(producto.producto)}</div>
       <div><strong>Categoría / Marca:</strong><br/>${esc(producto.categoria)} &middot; ${esc(producto.marca)}</div>
       <div><strong>Ref. Fabricante:</strong><br/>${esc(producto.referencia_fabricante || 'N/A')}</div>
-      <div><strong>Garantía / Proveedor:</strong><br/>${producto.garantia_meses} meses &middot; ${esc(producto.proveedor)}</div>
+      <div><strong>Garantía / Proveedor:</strong><br/>${producto.garantia_meses} meses &middot; ${esc(producto.proveedor || 'N/A')}</div>
       <div class="full-span"><strong>Compatibilidad:</strong><br/>${esc(producto.compatibilidad || 'N/A')}</div>
       <div class="full-span"><strong>Especificación:</strong><br/>${esc(producto.especificacion || 'N/A')}</div>
       <div><strong>Precio de venta:</strong><br/>${cop(producto.precio_cop)}</div>
@@ -203,34 +296,157 @@ async function openProductModal(sku, ctx, onUpdated) {
       ${isGerencia ? `
         <div><strong>Costo promedio (Gerencia):</strong><br/>${cop(producto.costo_promedio_cop)}</div>
         <div><strong>Margen bruto actual:</strong><br/>${(Number(producto.margen_bruto) * 100).toFixed(1)}%</div>
-        <div class="full-span" style="border-top:1px solid var(--border);padding-top:0.85rem;">
-          <label>Actualizar precio de venta (COP)
-            <div class="toolbar" style="margin:0.35rem 0 0;">
-              <input type="number" id="modalNewPrice" value="${producto.precio_cop}" />
-              <button type="button" id="modalSavePrice" class="btn btn-primary">Guardar Precio</button>
-            </div>
-          </label>
+        <div class="full-span" style="display:flex;justify-content:flex-end;gap:0.5rem;border-top:1px solid var(--border);padding-top:0.85rem;">
+          <button type="button" id="modalOpenEditBtn" class="btn btn-primary">Editar producto e imagen</button>
         </div>
       ` : ''}
     </div>
   `);
 
   if (isGerencia) {
-    body.querySelector('#modalSavePrice').addEventListener('click', async () => {
-      const nuevo = Number(body.querySelector('#modalNewPrice').value);
-      try {
-        await api(`/api/productos/${encodeURIComponent(sku)}/precio`, {
-          method: 'PATCH',
-          body: JSON.stringify({ precio_cop: nuevo }),
-        });
-        toast('Precio actualizado y registrado en auditoría', 'success');
-        closeModal();
-        await onUpdated();
-      } catch (err) {
-        toast(err.message, 'error');
+    body.querySelector('#modalOpenEditBtn').addEventListener('click', () => openEditProductModal(sku, onUpdated));
+  }
+}
+
+async function openCreateProductModal(onUpdated) {
+  const body = openModal('Nuevo Producto en Catálogo', `
+    <form id="createProdForm" class="form-grid">
+      <label>SKU *<input type="text" id="cpSku" required placeholder="FR-105" /></label>
+      <label>Nombre del producto *<input type="text" id="cpNombre" required /></label>
+      <label>Categoría *<select id="cpCat" required><option value="Frenos">Frenos</option><option value="Suspensión">Suspensión</option><option value="Filtración">Filtración</option><option value="Eléctrico">Eléctrico</option></select></label>
+      <label>Marca *<input type="text" id="cpMarca" required /></label>
+      <label>Precio venta (COP) *<input type="number" id="cpPrecio" required min="1" /></label>
+      <label>Costo promedio (COP)<input type="number" id="cpCosto" min="0" value="0" /></label>
+      <label>Stock físico inicial<input type="number" id="cpStock" min="0" value="0" /></label>
+      <label>Garantía (meses)<input type="number" id="cpGarantia" min="0" value="6" /></label>
+      <label>Ref. fabricante<input type="text" id="cpRef" /></label>
+      <label>Proveedor<input type="text" id="cpProv" /></label>
+      <label class="full-span">Compatibilidad<input type="text" id="cpComp" placeholder="Mazda 3 (2014-2019)" /></label>
+      <label class="full-span">Especificación técnica<textarea id="cpEsp" rows="2"></textarea></label>
+      <div class="full-span">
+        <label>Imagen del producto (JPG, PNG o WEBP, máx. 2 MB)
+          <input type="file" id="cpImg" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+        </label>
+        <div class="h-32 mt-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded flex items-center justify-center p-2">
+          <img id="cpPreview" src="${PLACEHOLDER_IMG}" alt="Vista previa" class="max-h-full max-w-full object-contain" />
+        </div>
+      </div>
+      <div class="full-span"><button type="submit" class="btn btn-primary">Crear Producto</button></div>
+    </form>
+  `);
+
+  bindImagePreview(body.querySelector('#cpImg'), body.querySelector('#cpPreview'));
+
+  body.querySelector('#createProdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        sku: body.querySelector('#cpSku').value,
+        producto: body.querySelector('#cpNombre').value,
+        categoria: body.querySelector('#cpCat').value,
+        marca: body.querySelector('#cpMarca').value,
+        precio_cop: Number(body.querySelector('#cpPrecio').value),
+        costo_promedio_cop: Number(body.querySelector('#cpCosto').value || 0),
+        stock_fisico: Number(body.querySelector('#cpStock').value || 0),
+        garantia_meses: Number(body.querySelector('#cpGarantia').value || 0),
+        referencia_fabricante: body.querySelector('#cpRef').value,
+        proveedor: body.querySelector('#cpProv').value,
+        compatibilidad: body.querySelector('#cpComp').value,
+        especificacion: body.querySelector('#cpEsp').value,
+      };
+      const { producto } = await api('/api/productos', { method: 'POST', body: JSON.stringify(payload) });
+
+      const file = body.querySelector('#cpImg').files?.[0];
+      if (file) {
+        const fd = new FormData();
+        fd.append('imagen', file);
+        await api(`/api/productos/${encodeURIComponent(producto.sku)}/imagen`, { method: 'POST', body: fd });
       }
+
+      toast(`Producto ${producto.sku} creado correctamente`, 'success');
+      closeModal();
+      await onUpdated();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+}
+
+async function openEditProductModal(sku, onUpdated) {
+  const { producto } = await api(`/api/productos/${encodeURIComponent(sku)}`);
+  const body = openModal(`Editar Producto — ${producto.sku}`, `
+    <form id="editProdForm" class="form-grid">
+      <label>Nombre del producto *<input type="text" id="epNombre" value="${esc(producto.producto)}" required /></label>
+      <label>Categoría *<input type="text" id="epCat" value="${esc(producto.categoria)}" required /></label>
+      <label>Marca *<input type="text" id="epMarca" value="${esc(producto.marca)}" required /></label>
+      <label>Precio venta (COP) *<input type="number" id="epPrecio" value="${producto.precio_cop}" required min="1" /></label>
+      <label>Ref. fabricante<input type="text" id="epRef" value="${esc(producto.referencia_fabricante || '')}" /></label>
+      <label>Proveedor<input type="text" id="epProv" value="${esc(producto.proveedor || '')}" /></label>
+      <label>Garantía (meses)<input type="number" id="epGarantia" value="${producto.garantia_meses}" min="0" /></label>
+      <label class="checkbox-line" style="align-self:end;padding-bottom:0.4rem;">
+        <input type="checkbox" id="epActivo" ${producto.activo ? 'checked' : ''} /> Producto activo en catálogo
+      </label>
+      <label class="full-span">Compatibilidad<input type="text" id="epComp" value="${esc(producto.compatibilidad || '')}" /></label>
+      <label class="full-span">Especificación técnica<textarea id="epEsp" rows="2">${esc(producto.especificacion || '')}</textarea></label>
+      <div class="full-span" style="border-top:1px solid var(--border);padding-top:0.75rem;">
+        <label>Cambiar fotografía (JPG, PNG, WEBP, máx. 2 MB)
+          <input type="file" id="epImg" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+        </label>
+        <div class="h-32 mt-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded flex items-center justify-center p-2">
+          <img id="epPreview" src="${esc(producto.imagen_url || PLACEHOLDER_IMG)}" alt="Vista previa" class="max-h-full max-w-full object-contain" />
+        </div>
+        ${producto.imagen_url ? `<button type="button" id="epDelImgBtn" class="btn btn-danger btn-sm mt-2">Eliminar imagen actual</button>` : ''}
+      </div>
+      <div class="full-span"><button type="submit" class="btn btn-primary">Guardar Cambios</button></div>
+    </form>
+  `);
+
+  bindImagePreview(body.querySelector('#epImg'), body.querySelector('#epPreview'));
+
+  const delBtn = body.querySelector('#epDelImgBtn');
+  if (delBtn) {
+    delBtn.addEventListener('click', async () => {
+      try {
+        await api(`/api/productos/${encodeURIComponent(sku)}/imagen`, { method: 'DELETE' });
+        body.querySelector('#epPreview').src = PLACEHOLDER_IMG;
+        delBtn.remove();
+        toast('Imagen eliminada del producto', 'success');
+        await onUpdated();
+      } catch (err) { toast(err.message, 'error'); }
     });
   }
+
+  body.querySelector('#editProdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/productos/${encodeURIComponent(sku)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          producto: body.querySelector('#epNombre').value,
+          categoria: body.querySelector('#epCat').value,
+          marca: body.querySelector('#epMarca').value,
+          precio_cop: Number(body.querySelector('#epPrecio').value),
+          referencia_fabricante: body.querySelector('#epRef').value,
+          proveedor: body.querySelector('#epProv').value,
+          garantia_meses: Number(body.querySelector('#epGarantia').value || 0),
+          activo: body.querySelector('#epActivo').checked,
+          compatibilidad: body.querySelector('#epComp').value,
+          especificacion: body.querySelector('#epEsp').value,
+        }),
+      });
+
+      const file = body.querySelector('#epImg').files?.[0];
+      if (file) {
+        const fd = new FormData();
+        fd.append('imagen', file);
+        await api(`/api/productos/${encodeURIComponent(sku)}/imagen`, { method: 'POST', body: fd });
+      }
+
+      toast(`Producto ${sku} actualizado y auditado`, 'success');
+      closeModal();
+      await onUpdated();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 // 3. INVENTARIO
@@ -470,79 +686,82 @@ export async function renderCotizaciones(container, ctx) {
     });
   }
 
-  container.querySelector('#newQuoteBtn').addEventListener('click', async () => {
-    const [{ productos }, clientesResp] = await Promise.all([
-      api('/api/productos'),
-      canManage ? api('/api/clientes') : Promise.resolve({ clientes: [] }),
-    ]);
-    const body = openModal('Nueva Solicitud de Cotización', `
-      <form id="newQuoteForm" class="form-grid">
-        <label>Producto (SKU) *
-          <select id="nqSku" required>
-            <option value="">Seleccione SKU...</option>
-            ${productos.map((p) => `<option value="${esc(p.sku)}">${esc(p.sku)} — ${esc(p.producto)} (Stock: ${p.stock_fisico})</option>`).join('')}
-          </select>
-        </label>
-        <label>Cantidad *<input type="number" id="nqCant" min="1" value="1" required /></label>
-        ${clientesResp.clientes.length > 0 ? `
-          <label class="full-span">Cliente existente (opcional)
-            <select id="nqClienteId">
-              <option value="">-- Ingresar manualmente --</option>
-              ${clientesResp.clientes.map((c) => `<option value="${esc(c.cliente_id)}" data-nombre="${esc(c.nombre)}" data-seg="${esc(c.segmento)}" data-mail="${esc(c.correo || '')}">${esc(c.cliente_id)} — ${esc(c.nombre)} (${esc(c.segmento)})</option>`).join('')}
-            </select>
-          </label>
-        ` : ''}
-        <label>Nombre cliente *<input type="text" id="nqNombre" required /></label>
-        <label>Correo cliente *<input type="email" id="nqCorreo" required /></label>
-        <label>Tipo cliente *<select id="nqTipo" required><option value="Taller">Taller</option><option value="Particular">Particular</option></select></label>
-        <label>Canal *<select id="nqCanal" required><option value="">Seleccione...</option><option value="WhatsApp">WhatsApp</option><option value="Instagram">Instagram</option><option value="Teléfono">Teléfono</option><option value="Correo">Correo</option><option value="Web">Web</option></select></label>
-        <label class="checkbox-line full-span"><input type="checkbox" id="nqLey" /> Acepto tratamiento de datos personales (Ley 1581) *</label>
-        <label class="checkbox-line full-span"><input type="checkbox" id="nqSeg" /> Autorizo seguimiento automático (opcional, máx. 2 mensajes)</label>
-        <div class="full-span"><button type="submit" class="btn btn-primary">Registrar Cotización</button></div>
-      </form>
-    `);
-
-    const selClient = body.querySelector('#nqClienteId');
-    if (selClient) {
-      selClient.addEventListener('change', () => {
-        const opt = selClient.selectedOptions[0];
-        if (!opt.value) return;
-        body.querySelector('#nqNombre').value = opt.dataset.nombre || '';
-        body.querySelector('#nqCorreo').value = opt.dataset.mail || '';
-        body.querySelector('#nqTipo').value = opt.dataset.seg || 'Particular';
-      });
-    }
-
-    body.querySelector('#newQuoteForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const { cotizacion } = await api('/api/cotizaciones', {
-          method: 'POST',
-          body: JSON.stringify({
-            cliente_id: selClient ? (selClient.value || null) : null,
-            sku: body.querySelector('#nqSku').value,
-            cantidad: Number(body.querySelector('#nqCant').value),
-            cliente_nombre: body.querySelector('#nqNombre').value,
-            cliente_correo: body.querySelector('#nqCorreo').value,
-            tipo_cliente: body.querySelector('#nqTipo').value,
-            canal: body.querySelector('#nqCanal').value,
-            autorizacion_ley_1581: body.querySelector('#nqLey').checked,
-            autoriza_seguimiento: body.querySelector('#nqSeg').checked,
-          }),
-        });
-        toast(
-          cotizacion.tiene_existencias
-            ? `Rama A: ${cotizacion.id_cotizacion} respondida en segundos`
-            : `Rama B: ${cotizacion.id_cotizacion} enviada a bandeja`,
-          'success'
-        );
-        closeModal();
-        await load();
-      } catch (err) { toast(err.message, 'error'); }
-    });
-  });
+  container.querySelector('#newQuoteBtn').addEventListener('click', () => openNewQuoteModal(ctx, '', load));
 
   await load();
+}
+
+async function openNewQuoteModal(ctx, preselectedSku = '', onDone = async () => {}) {
+  const canManage = ctx.user.rol === 'asesor' || ctx.user.rol === 'gerencia';
+  const [{ productos }, clientesResp] = await Promise.all([
+    api('/api/productos'),
+    canManage ? api('/api/clientes') : Promise.resolve({ clientes: [] }),
+  ]);
+  const body = openModal('Nueva Solicitud de Cotización', `
+    <form id="newQuoteForm" class="form-grid">
+      <label>Producto (SKU) *
+        <select id="nqSku" required>
+          <option value="">Seleccione SKU...</option>
+          ${productos.map((p) => `<option value="${esc(p.sku)}" ${p.sku === preselectedSku ? 'selected' : ''}>${esc(p.sku)} — ${esc(p.producto)} (Stock: ${p.stock_fisico})</option>`).join('')}
+        </select>
+      </label>
+      <label>Cantidad *<input type="number" id="nqCant" min="1" value="1" required /></label>
+      ${clientesResp.clientes.length > 0 ? `
+        <label class="full-span">Cliente existente (opcional)
+          <select id="nqClienteId">
+            <option value="">-- Ingresar manualmente --</option>
+            ${clientesResp.clientes.map((c) => `<option value="${esc(c.cliente_id)}" data-nombre="${esc(c.nombre)}" data-seg="${esc(c.segmento)}" data-mail="${esc(c.correo || '')}">${esc(c.cliente_id)} — ${esc(c.nombre)} (${esc(c.segmento)})</option>`).join('')}
+          </select>
+        </label>
+      ` : ''}
+      <label>Nombre cliente *<input type="text" id="nqNombre" value="${ctx.user.rol === 'cliente' ? esc(ctx.user.nombre) : ''}" required /></label>
+      <label>Correo cliente *<input type="email" id="nqCorreo" value="${ctx.user.rol === 'cliente' ? esc(ctx.user.correo) : ''}" required /></label>
+      <label>Tipo cliente *<select id="nqTipo" required><option value="Taller">Taller</option><option value="Particular" ${ctx.user.rol === 'cliente' ? 'selected' : ''}>Particular</option></select></label>
+      <label>Canal *<select id="nqCanal" required><option value="">Seleccione...</option><option value="Web" selected>Web</option><option value="WhatsApp">WhatsApp</option><option value="Instagram">Instagram</option><option value="Teléfono">Teléfono</option><option value="Correo">Correo</option></select></label>
+      <label class="checkbox-line full-span"><input type="checkbox" id="nqLey" /> Acepto tratamiento de datos personales (Ley 1581) *</label>
+      <label class="checkbox-line full-span"><input type="checkbox" id="nqSeg" /> Autorizo seguimiento automático (opcional, máx. 2 mensajes)</label>
+      <div class="full-span"><button type="submit" class="btn btn-primary">Registrar Cotización</button></div>
+    </form>
+  `);
+
+  const selClient = body.querySelector('#nqClienteId');
+  if (selClient) {
+    selClient.addEventListener('change', () => {
+      const opt = selClient.selectedOptions[0];
+      if (!opt.value) return;
+      body.querySelector('#nqNombre').value = opt.dataset.nombre || '';
+      body.querySelector('#nqCorreo').value = opt.dataset.mail || '';
+      body.querySelector('#nqTipo').value = opt.dataset.seg || 'Particular';
+    });
+  }
+
+  body.querySelector('#newQuoteForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const { cotizacion } = await api('/api/cotizaciones', {
+        method: 'POST',
+        body: JSON.stringify({
+          cliente_id: selClient ? (selClient.value || null) : null,
+          sku: body.querySelector('#nqSku').value,
+          cantidad: Number(body.querySelector('#nqCant').value),
+          cliente_nombre: body.querySelector('#nqNombre').value,
+          cliente_correo: body.querySelector('#nqCorreo').value,
+          tipo_cliente: body.querySelector('#nqTipo').value,
+          canal: body.querySelector('#nqCanal').value,
+          autorizacion_ley_1581: body.querySelector('#nqLey').checked,
+          autoriza_seguimiento: body.querySelector('#nqSeg').checked,
+        }),
+      });
+      toast(
+        cotizacion.tiene_existencias
+          ? `Rama A: ${cotizacion.id_cotizacion} respondida en segundos`
+          : `Rama B: ${cotizacion.id_cotizacion} enviada a bandeja`,
+        'success'
+      );
+      closeModal();
+      await onDone();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function openCloseModal(id, estado, onDone) {

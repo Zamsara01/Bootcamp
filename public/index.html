@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CarSystem — Repuestos Automotrices y Gestión Comercial</title>
+  <title>CarSystem — Plataforma de Gestión Comercial Automotriz</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">
     globalThis.tailwind = globalThis.tailwind || {};
@@ -38,179 +38,89 @@
 </head>
 <body class="bg-light-background text-[#191B23] font-body antialiased">
 
-  <!-- 1. VISTA PÚBLICA / CATÁLOGO INICIAL (ESTÉTICA AUTOPLANET) -->
-  <div id="storefrontView" class="min-h-screen flex flex-col">
-    <header class="bg-hero-bg text-on-hero border-b border-hero-border sticky top-0 z-30">
-      <div class="max-w-[1200px] mx-auto px-4 lg:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-8">
-          <a href="#storefrontView" class="font-display text-2xl font-extrabold text-on-hero tracking-tight">
-            CarSystem<span class="text-brand-blue">.</span>
-          </a>
-          <nav aria-label="Navegación principal" class="hidden md:flex items-center gap-6 text-sm font-semibold">
-            <a href="#hero-banner" class="text-on-hero border-b-2 border-brand-blue pb-1">Inicio</a>
-            <a href="#feature-products" class="text-on-hero-muted hover:text-on-hero transition-colors">Catálogo</a>
-            <a href="#categories" class="text-on-hero-muted hover:text-on-hero transition-colors">Categorías</a>
-            <a href="#promo-hero" class="text-on-hero-muted hover:text-on-hero transition-colors">Calidad OEM</a>
-          </nav>
-        </div>
+  <!-- Vistas de Autenticación Independientes (/login y /register) -->
+  <div id="authView" class="auth-shell relative overflow-hidden">
+    <img src="/assets/images/carsystem_foto_inicio_background.jpeg" alt="" aria-hidden="true"
+      class="absolute inset-0 w-full h-full object-cover opacity-35" />
+    <div class="absolute inset-0 bg-gradient-to-br from-[#0A0C10]/90 via-[#0A0C10]/80 to-[#1D5CE5]/25"></div>
 
-        <div class="flex items-center gap-3">
-          <div class="relative hidden sm:block">
-            <span class="material-symbols-outlined text-base text-on-hero-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
-            <input type="search" id="publicSearchInput" placeholder="Buscar SKU o repuesto..." aria-label="Buscar repuestos"
-              class="w-56 lg:w-64 pl-9 pr-3 py-2 rounded-sm bg-hero-surface border border-hero-border text-on-hero placeholder:text-on-hero-muted text-xs focus:border-brand-blue focus:ring-1 focus:ring-brand-blue" />
-          </div>
-          <button id="openLoginModalBtn" type="button"
-            class="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-brand-blue text-white text-sm font-semibold hover:bg-light-primary transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">login</span>
-            <span id="storefrontAuthLabel">Ingresar al Panel</span>
-          </button>
+    <!-- Pantalla 1: Login (/login) -->
+    <section id="loginPanel" class="auth-panel relative z-10" aria-label="Iniciar sesión">
+      <div class="auth-brand">
+        <span id="authLogoLogin"></span>
+        <div>
+          <h1>CarSystem<span class="text-brand-blue">.</span></h1>
+          <p>Gestión Comercial &middot; Repuestos Automotrices</p>
         </div>
       </div>
-
-      <!-- Barra de Selección por Vehículo (Fitment) -->
-      <div class="border-t border-hero-border bg-hero-bg">
-        <div class="max-w-[1200px] mx-auto px-4 lg:px-6 py-3 flex flex-col gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-on-hero">Selecciona tu Vehículo o Repuesto</span>
-            <span class="text-xs text-on-hero-muted">Catálogo real conectado a PostgreSQL (12 referencias activas)</span>
-          </div>
-          <form id="fitmentForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            <select id="fitMarca" class="rounded-sm bg-hero-surface border border-hero-border text-on-hero text-sm px-3 py-2 focus:border-brand-blue">
-              <option value="">1. Todas las marcas</option>
-            </select>
-            <select id="fitCategoria" class="rounded-sm bg-hero-surface border border-hero-border text-on-hero text-sm px-3 py-2 focus:border-brand-blue">
-              <option value="">2. Todas las categorías</option>
-            </select>
-            <input type="text" id="fitCompatibilidad" placeholder="3. Vehículo o año (ej. Mazda 3, 2018)"
-              class="rounded-sm bg-hero-surface border border-hero-border text-on-hero placeholder:text-on-hero-muted text-sm px-3 py-2 focus:border-brand-blue" />
-            <button type="submit"
-              class="inline-flex items-center justify-center gap-2 px-6 py-2 rounded-sm bg-brand-blue text-white text-sm font-semibold hover:bg-light-primary transition-colors">
-              <span class="material-symbols-outlined text-base" aria-hidden="true">search</span>
-              <span>Buscar Repuesto</span>
-            </button>
-          </form>
+      <h2>Iniciar Sesión</h2>
+      <p class="muted">Inicia sesión con tu cuenta autorizada según tu rol operativo.</p>
+      <form id="loginForm" class="form-stack">
+        <label>
+          <span>Correo electrónico</span>
+          <input type="email" id="loginEmail" required placeholder="usuario@carsystem.test" autocomplete="username" />
+        </label>
+        <label>
+          <span>Contraseña</span>
+          <input type="password" id="loginPassword" required placeholder="Ingresa tu contraseña" autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">Iniciar sesión</button>
+      </form>
+      <p class="text-center text-sm mt-4 mb-0 text-[#434655]">
+        ¿No tienes una cuenta?
+        <a href="/register" id="goToRegisterLink" class="text-[#1D5CE5] font-semibold hover:underline">Regístrate</a>
+      </p>
+      <div class="quick-access">
+        <span class="quick-label">Cuentas de evaluación local:</span>
+        <div class="quick-btns">
+          <button type="button" class="btn btn-ghost btn-sm" data-quick-email="cliente@carsystem.test">Cliente</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-quick-email="asesor@carsystem.test">Asesor</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-quick-email="gerencia@carsystem.test">Gerencia</button>
         </div>
       </div>
-    </header>
+      <div id="loginError" class="inline-alert hidden" role="alert"></div>
+    </section>
 
-    <main class="flex-1">
-      <!-- Hero Banner -->
-      <section id="hero-banner" class="relative bg-hero-bg text-on-hero overflow-hidden">
-        <div class="max-w-[1200px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 items-center min-h-[420px] py-8 gap-6">
-          <div class="lg:col-span-5 relative z-10 flex flex-col items-start gap-4">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-hero-surface border border-hero-border text-xs font-semibold text-on-hero-muted">
-              <span class="w-2 h-2 rounded-full bg-brand-blue"></span>
-              Respuesta Automática en Segundos
-            </span>
-            <h1 class="font-display text-3xl lg:text-5xl font-extrabold text-on-hero leading-tight">
-              Repuestos Precisos y Cotización <span class="text-brand-blue">Inmediata</span>
-            </h1>
-            <p class="text-sm text-on-hero-muted max-w-prose">
-              Consulta nuestro catálogo técnico de frenos, suspensión, filtración y sistema eléctrico con disponibilidad real y precios vigentes.
-            </p>
-            <div class="flex flex-wrap gap-3 pt-1">
-              <a href="#feature-products"
-                class="inline-flex items-center justify-center px-6 py-2.5 rounded-sm bg-brand-blue text-white text-sm font-semibold hover:bg-light-primary transition-colors">
-                EXPLORAR CATÁLOGO
-              </a>
-              <button type="button" id="heroQuoteBtn"
-                class="inline-flex items-center justify-center px-5 py-2.5 rounded-sm bg-hero-surface border border-hero-border text-white text-sm font-semibold hover:border-brand-blue transition-colors">
-                Solicitar Cotización
-              </button>
-            </div>
-          </div>
-
-          <div class="lg:col-span-7 relative">
-            <img src="/assets/images/carsystem_foto_inicio_background.jpeg" alt="Vehículo de alto desempeño CarSystem"
-              class="w-full h-72 lg:h-96 object-cover rounded border border-hero-border" />
-          </div>
+    <!-- Pantalla 2: Register (/register) -->
+    <section id="registerPanel" class="auth-panel relative z-10 hidden" aria-label="Crear cuenta">
+      <div class="auth-brand">
+        <span id="authLogoRegister"></span>
+        <div>
+          <h1>CarSystem<span class="text-brand-blue">.</span></h1>
+          <p>Gestión Comercial &middot; Repuestos Automotrices</p>
         </div>
-      </section>
-
-      <!-- Categorías -->
-      <section id="categories" class="bg-brand-blue text-white py-8">
-        <div class="max-w-[1200px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div class="lg:col-span-4 flex flex-col items-start gap-2">
-            <h2 class="font-headline text-2xl lg:text-3xl font-bold">Categorías</h2>
-            <p class="text-sm text-white/90">
-              Filtra directamente por departamento técnico para encontrar la referencia exacta para tu vehículo.
-            </p>
-          </div>
-          <div id="categoryChips" class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <button type="button" data-cat-filter="Frenos" class="cat-tile bg-hero-bg/25 hover:bg-hero-bg/40 border border-white/20 rounded p-4 text-left transition-colors">
-              <span class="material-symbols-outlined text-2xl mb-2 block" aria-hidden="true">disc_full</span>
-              <strong class="block text-sm">Frenos</strong>
-              <span class="text-xs text-white/80">Pastillas y discos</span>
-            </button>
-            <button type="button" data-cat-filter="Suspensión" class="cat-tile bg-hero-bg/25 hover:bg-hero-bg/40 border border-white/20 rounded p-4 text-left transition-colors">
-              <span class="material-symbols-outlined text-2xl mb-2 block" aria-hidden="true">settings</span>
-              <strong class="block text-sm">Suspensión</strong>
-              <span class="text-xs text-white/80">Amortiguadores</span>
-            </button>
-            <button type="button" data-cat-filter="Filtración" class="cat-tile bg-hero-bg/25 hover:bg-hero-bg/40 border border-white/20 rounded p-4 text-left transition-colors">
-              <span class="material-symbols-outlined text-2xl mb-2 block" aria-hidden="true">filter_alt</span>
-              <strong class="block text-sm">Filtración</strong>
-              <span class="text-xs text-white/80">Aceite y aire</span>
-            </button>
-            <button type="button" data-cat-filter="Eléctrico" class="cat-tile bg-hero-bg/25 hover:bg-hero-bg/40 border border-white/20 rounded p-4 text-left transition-colors">
-              <span class="material-symbols-outlined text-2xl mb-2 block" aria-hidden="true">battery_charging_full</span>
-              <strong class="block text-sm">Eléctrico</strong>
-              <span class="text-xs text-white/80">Baterías y arranque</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Catálogo de Productos Reales (PostgreSQL) -->
-      <section id="feature-products" class="py-12">
-        <div class="max-w-[1200px] mx-auto px-4 lg:px-6 flex flex-col gap-6">
-          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-light-outline-variant pb-3">
-            <div>
-              <h2 class="font-headline text-2xl lg:text-3xl font-bold text-[#191B23]">Catálogo CarSystem</h2>
-              <p id="catalogCountLabel" class="text-sm text-[#434655]">Cargando referencias desde PostgreSQL...</p>
-            </div>
-            <button type="button" id="resetCatalogFilterBtn" class="px-3 py-1.5 rounded-sm border border-light-outline-variant bg-white text-xs font-semibold hover:border-brand-blue">
-              Ver todas las referencias
-            </button>
-          </div>
-
-          <div id="publicCatalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch"></div>
-        </div>
-      </section>
-
-      <!-- Banner Promocional Hero Catálogo -->
-      <section id="promo-hero" class="pb-12">
-        <div class="max-w-[1200px] mx-auto px-4 lg:px-6">
-          <div class="relative rounded-md overflow-hidden min-h-[260px] flex flex-col justify-center p-8 text-on-hero bg-hero-bg">
-            <img src="/assets/images/catalogo_carsystem_hero.jpeg" alt="Catálogo de componentes CarSystem"
-              class="absolute inset-0 w-full h-full object-cover opacity-50" />
-            <div class="absolute inset-0 bg-gradient-to-r from-hero-bg/95 via-hero-bg/75 to-transparent"></div>
-            <div class="relative z-10 max-w-lg flex flex-col items-start gap-3">
-              <h3 class="font-headline text-2xl font-bold">Gestión Integral para Talleres y Particulares</h3>
-              <p class="text-sm text-on-hero-muted">
-                Accede al panel empresarial para gestionar cotizaciones con existencia automática, bandeja de asesoría, inventario, clientes, ventas, campañas y políticas globales.
-              </p>
-              <button type="button" id="bannerLoginBtn"
-                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-brand-blue text-white text-sm font-semibold hover:bg-light-primary transition-colors">
-                <span>Acceder al Panel Empresarial</span>
-                <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="bg-hero-bg text-on-hero-muted border-t border-hero-border py-6">
-      <div class="max-w-[1200px] mx-auto px-4 lg:px-6 flex flex-wrap items-center justify-between gap-4 text-xs">
-        <span><strong class="text-on-hero">CarSystem 360</strong> &middot; Arquitectura MVC (Node.js + Express + PostgreSQL)</span>
-        <span>Cumplimiento Ley 1581 &middot; Gobierno de Datos e IA</span>
       </div>
-    </footer>
+      <h2>Crear Cuenta</h2>
+      <p class="muted">Regístrate como cliente para consultar el catálogo y solicitar cotizaciones.</p>
+      <form id="registerForm" class="form-stack">
+        <label>
+          <span>Nombre completo</span>
+          <input type="text" id="regNombre" required minlength="2" maxlength="100" placeholder="Ej. Carlos Pérez" autocomplete="name" />
+        </label>
+        <label>
+          <span>Correo electrónico</span>
+          <input type="email" id="regEmail" required placeholder="correo@ejemplo.com" autocomplete="email" />
+        </label>
+        <label>
+          <span>Contraseña (mínimo 8 caracteres)</span>
+          <input type="password" id="regPassword" required minlength="8" placeholder="Mínimo 8 caracteres" autocomplete="new-password" />
+        </label>
+        <label>
+          <span>Confirmar contraseña</span>
+          <input type="password" id="regConfirmPassword" required minlength="8" placeholder="Repite tu contraseña" autocomplete="new-password" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" id="registerSubmitBtn">Crear cuenta</button>
+      </form>
+      <p class="text-center text-sm mt-4 mb-0 text-[#434655]">
+        ¿Ya tienes una cuenta?
+        <a href="/login" id="goToLoginLink" class="text-[#1D5CE5] font-semibold hover:underline">Inicia sesión</a>
+      </p>
+      <div id="registerError" class="inline-alert hidden" role="alert"></div>
+      <div id="registerSuccess" class="inline-alert hidden" style="background:#d1fae5;color:#059669;" role="status"></div>
+    </section>
   </div>
 
-  <!-- 2. PANEL EMPRESARIAL AUTENTICADO (12 MÓDULOS) -->
+  <!-- Aplicación Principal -->
   <div id="appShell" class="app-shell hidden">
     <div id="sidebarOverlay" class="sidebar-overlay hidden"></div>
 
@@ -227,9 +137,6 @@
       </div>
       <nav id="sidebarNav" class="sidebar-nav"></nav>
       <div class="sidebar-footer">
-        <button id="backToStoreBtn" type="button" class="btn btn-secondary btn-sm btn-block" style="margin-bottom:0.65rem;">
-          Ver Catálogo Público
-        </button>
         <div class="env-pill">
           <span class="status-dot"></span>
           <span>PostgreSQL Conectado</span>
@@ -242,8 +149,8 @@
         <div class="topbar-left">
           <button id="openSidebarBtn" class="icon-btn mobile-only" aria-label="Abrir menú"></button>
           <div>
-            <h1 id="pageTitle" class="page-title">Dashboard</h1>
-            <p id="pageSubtitle" class="page-subtitle">Resumen operativo y comercial</p>
+            <h1 id="pageTitle" class="page-title">Catálogo</h1>
+            <p id="pageSubtitle" class="page-subtitle">Catálogo de repuestos, compatibilidad y ficha técnica</p>
           </div>
         </div>
 
@@ -282,39 +189,6 @@
       </header>
 
       <main id="mainContent" class="main-content" aria-live="polite"></main>
-    </div>
-  </div>
-
-  <!-- Modal de Login -->
-  <div id="loginModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Iniciar sesión">
-    <div class="modal-card" style="max-width:430px;">
-      <div class="modal-head">
-        <h3>Iniciar Sesión en CarSystem</h3>
-        <button id="loginModalCloseBtn" class="icon-btn" aria-label="Cerrar"></button>
-      </div>
-      <div class="modal-body">
-        <p class="muted" style="margin-top:0;">Acceso protegido por rol (<code>cliente</code>, <code>asesor</code>, <code>gerencia</code>).</p>
-        <form id="loginForm" class="form-stack">
-          <label>
-            <span>Correo corporativo</span>
-            <input type="email" id="loginEmail" required placeholder="usuario@carsystem.test" autocomplete="username" />
-          </label>
-          <label>
-            <span>Contraseña</span>
-            <input type="password" id="loginPassword" required placeholder="Ingresa tu contraseña" autocomplete="current-password" />
-          </label>
-          <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">Ingresar</button>
-        </form>
-        <div class="quick-access">
-          <span class="quick-label">Cuentas de evaluación local:</span>
-          <div class="quick-btns">
-            <button type="button" class="btn btn-ghost btn-sm" data-quick-email="cliente@carsystem.test">Cliente</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-quick-email="asesor@carsystem.test">Asesor</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-quick-email="gerencia@carsystem.test">Gerencia</button>
-          </div>
-        </div>
-        <div id="loginError" class="inline-alert hidden" role="alert"></div>
-      </div>
     </div>
   </div>
 

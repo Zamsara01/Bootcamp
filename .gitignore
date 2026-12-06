@@ -20,6 +20,7 @@ Thumbs.db
 *.log
 tmp/
 temp/
+storage/
 
 # Dependencies & Build Artifacts (generic)
 node_modules/
