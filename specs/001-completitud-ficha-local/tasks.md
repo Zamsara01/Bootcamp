@@ -7,3 +7,4 @@
 - [ ] T105 Implementar rutas de `clientes`, `indicadores` (mediana con SQL `PERCENTILE_CONT(0.5)`), `historico`, `ventas`, `campanas`, `pqr`
 - [ ] T106 Implementar frontend HTML/CSS/JS en `public/` (login por rol, catálogo, ficha local, solicitud, bandeja asesor, KPIs y panel gerencia de políticas)
 - [ ] T107 Crear pruebas de integración contra PostgreSQL (completitud, Rama A/B, concurrencia de stock, cierre con motivo, indicadores)
+- [x] T108 Organizar fotografías de autopartes de `public/assets/` en `public/assets/images/productos/` y vincularlas en `seed.js` (FR-008)

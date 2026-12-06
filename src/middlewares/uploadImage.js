@@ -111,7 +111,7 @@ function parseMultipartSingleFile(bodyBuffer, boundary, maxFileBytes) {
   };
 }
 
-function uploadProductImage(req, res, next) {
+function readAndParseImage(req, onParsed, next) {
   const contentType = req.headers['content-type'] || '';
   const boundaryMatch = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(contentType);
   if (!contentType.toLowerCase().startsWith('multipart/form-data') || !boundaryMatch) {
@@ -146,6 +146,22 @@ function uploadProductImage(req, res, next) {
     if (aborted) return;
     try {
       const parsed = parseMultipartSingleFile(Buffer.concat(chunks), boundary, maxFileBytes);
+      onParsed(parsed);
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  req.on('error', (err) => {
+    if (!aborted) next(err);
+  });
+}
+
+function uploadProductImage(req, res, next) {
+  return readAndParseImage(
+    req,
+    (parsed) => {
       const targetDir = path.join(env.uploadDir, 'productos');
       fs.mkdirSync(targetDir, { recursive: true });
 
@@ -160,15 +176,24 @@ function uploadProductImage(req, res, next) {
         size: parsed.buffer.length,
         url: `/uploads/productos/${safeFilename}`,
       };
-      return next();
-    } catch (err) {
-      return next(err);
-    }
-  });
-
-  req.on('error', (err) => {
-    if (!aborted) next(err);
-  });
+    },
+    next
+  );
 }
 
-module.exports = { uploadProductImage, detectImageMime, parseMultipartSingleFile };
+function parseMemoryImage(req, res, next) {
+  return readAndParseImage(
+    req,
+    (parsed) => {
+      req.memoryImage = {
+        originalName: parsed.originalName,
+        mimeType: parsed.mimeType,
+        size: parsed.buffer.length,
+        buffer: parsed.buffer,
+      };
+    },
+    next
+  );
+}
+
+module.exports = { uploadProductImage, parseMemoryImage, detectImageMime, parseMultipartSingleFile };

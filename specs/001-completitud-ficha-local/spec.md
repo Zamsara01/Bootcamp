@@ -76,6 +76,7 @@ Como `asesor` o `gerencia`, quiero consultar, crear y actualizar clientes en Pos
 - **FR-005**: Evaluar existencias reales (`stock_fisico >= cantidad`) y ejecutar Rama A o Rama B según corresponda.
 - **FR-006**: Exigir `motivo_cierre` al cerrar cotizaciones y descontar `stock_fisico` únicamente al cerrar como `Ganada` dentro de una transacción con bloqueo de fila.
 - **FR-007**: Mantener `cotizaciones_historico` aislado de las `cotizaciones` nuevas para calcular correctamente la línea base vs. operación actual.
+- **FR-008**: Asociar de forma idempotente en el seed las fotografías reales de `public/assets/images/productos/` a sus SKUs correspondientes en PostgreSQL (`imagen_url`, `imagen_nombre_original`) sin sobrescribir imágenes actualizadas manualmente por `gerencia`.
 
 ### Key Entities
 

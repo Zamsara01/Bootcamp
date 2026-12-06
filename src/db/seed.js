@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const { getPool } = require('./pool');
 const { env } = require('../config/env');
 const { parseCsvFile } = require('../utils/csvParser');
+const { PRODUCT_IMAGE_MAP } = require('./productImageMap');
 
 const DATA_DIR = path.resolve(__dirname, '../../data/raw');
 
@@ -70,14 +71,17 @@ async function seedDatabase() {
       );
     }
 
-    // 4. Productos (12 referencias reales)
+    // 4. Productos (12 referencias reales + imágenes iniciales de assets)
     const productos = parseCsvFile(path.join(DATA_DIR, 'productos.csv'));
     for (const p of productos) {
+      const img = PRODUCT_IMAGE_MAP[p.sku] || null;
       await client.query(
         `INSERT INTO productos
-          (sku, producto, categoria, precio_cop, marca, referencia_fabricante, compatibilidad, especificacion, garantia_meses, proveedor)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (sku) DO NOTHING`,
+          (sku, producto, categoria, precio_cop, marca, referencia_fabricante, compatibilidad, especificacion, garantia_meses, proveedor, imagen_url, imagen_nombre_original)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         ON CONFLICT (sku) DO UPDATE
+           SET imagen_url = COALESCE(productos.imagen_url, EXCLUDED.imagen_url),
+               imagen_nombre_original = COALESCE(productos.imagen_nombre_original, EXCLUDED.imagen_nombre_original)`,
         [
           p.sku,
           p.producto,
@@ -89,6 +93,8 @@ async function seedDatabase() {
           p.especificacion,
           toNum(p.garantia_meses, 0),
           p.proveedor,
+          img ? img.url : null,
+          img ? img.original : null,
         ]
       );
     }

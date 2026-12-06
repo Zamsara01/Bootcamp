@@ -37,6 +37,8 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
       DEFAULT_TEST_PASSWORD: ${DEFAULT_TEST_PASSWORD:-Carsystem2026!}
       UPLOAD_DIR: /app/storage/uploads
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     volumes:
       - uploads_data:/app/storage/uploads
     ports:

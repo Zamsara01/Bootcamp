@@ -4,7 +4,7 @@ const request = require('supertest');
 const app = require('../../src/app');
 
 test('Rutas amigables sirven index.html y /api/* inexistente retorna 404 JSON', async () => {
-  for (const route of ['/login', '/register', '/dashboard', '/catalogo', '/catalogo/FR-101', '/cotizaciones', '/configuracion']) {
+  for (const route of ['/login', '/register', '/dashboard', '/catalogo', '/catalogo/FR-101', '/identificacion-ia', '/cotizaciones', '/configuracion']) {
     const res = await request(app).get(route);
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /text\/html/);

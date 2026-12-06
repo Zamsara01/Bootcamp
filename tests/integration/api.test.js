@@ -14,6 +14,7 @@ const { runMigrations } = require('../../src/db/migrate');
 const { seedDatabase } = require('../../src/db/seed');
 const { closePool, getPool } = require('../../src/db/pool');
 const { env } = require('../../src/config/env');
+const { setVisionProvider } = require('../../src/services/ai/visionProvider');
 const app = require('../../src/app');
 
 let asesorToken;
@@ -321,4 +322,80 @@ test('Auth Register: crea usuario como cliente, bloquea duplicados (409) y evita
     .set('Authorization', `Bearer ${res.body.token}`)
     .send({ producto: 'No permitido' });
   assert.equal(forbidden.status, 403);
+});
+
+test('IA Autopartes: protección de endpoints, rechazo de archivos, flujo conocido/desconocido y confirmación', async () => {
+  const pngBuf = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+
+  // 1. Sin autenticación -> 401
+  const noAuth = await request(app).post('/api/ia/autopartes/analizar');
+  assert.equal(noAuth.status, 401);
+
+  // 2. Archivo no permitido -> 400
+  const badFile = await request(app)
+    .post('/api/ia/autopartes/analizar')
+    .set('Authorization', `Bearer ${clienteToken}`)
+    .attach('imagen', Buffer.from('#!/bin/sh'), 'evil.sh');
+  assert.equal(badFile.status, 400);
+
+  // 3. Simular error de proveedor Gemini (sin clave configurada) -> 503
+  const origKey = env.geminiApiKey;
+  env.geminiApiKey = '';
+  setVisionProvider(null);
+  const noKeyRes = await request(app)
+    .post('/api/ia/autopartes/analizar')
+    .set('Authorization', `Bearer ${clienteToken}`)
+    .attach('imagen', pngBuf, 'pieza.png');
+  assert.equal(noKeyRes.status, 503);
+  env.geminiApiKey = origKey;
+
+  // 4. Análisis de pieza conocida (usando provider desacoplado de prueba)
+  setVisionProvider(async () => ({
+    nombre_pieza: 'Pastillas de freno delanteras',
+    categoria_automotriz: 'Frenos',
+    tipo_componente: 'Pastillas',
+    fabricante_visible: 'Frenotec',
+    referencia_visible: 'FT-D1729',
+    caracteristicas_fisicas: ['semimetálico', 'sensor acústico'],
+    material_aparente: 'Compuesto semimetálico',
+    funcion_vehiculo: 'Frenado delantero',
+    vehiculos_compatibles: ['Mazda 3'],
+    caracteristicas_diferenciadoras: ['Juego x4'],
+    estado_identificacion: 'confirmada',
+    confianza_cualitativa: 'alta',
+  }));
+
+  const okRes = await request(app)
+    .post('/api/ia/autopartes/analizar')
+    .set('Authorization', `Bearer ${clienteToken}`)
+    .attach('imagen', pngBuf, 'pastilla.png');
+  assert.equal(okRes.status, 201);
+  assert.equal(okRes.body.identificacion.coincidencias[0].sku, 'FR-101');
+
+  // 5. Confirmar coincidencia y verificar registro
+  const confirmRes = await request(app)
+    .post(`/api/ia/autopartes/${okRes.body.identificacion.id}/confirmar`)
+    .set('Authorization', `Bearer ${clienteToken}`)
+    .send({ decision: 'confirmada', sku_confirmado: 'FR-101' });
+  assert.equal(confirmRes.status, 200);
+  assert.equal(confirmRes.body.identificacion.sku_confirmado, 'FR-101');
+
+  // 6. Pieza no reconocida
+  setVisionProvider(async () => ({
+    nombre_pieza: null,
+    estado_identificacion: 'no_reconocida',
+    confianza_cualitativa: 'baja',
+  }));
+  const unkRes = await request(app)
+    .post('/api/ia/autopartes/analizar')
+    .set('Authorization', `Bearer ${clienteToken}`)
+    .attach('imagen', pngBuf, 'borrosa.png');
+  assert.equal(unkRes.status, 201);
+  assert.equal(unkRes.body.identificacion.estado_identificacion, 'no_reconocida');
+  assert.deepEqual(unkRes.body.identificacion.coincidencias, []);
+
+  setVisionProvider(null);
 });

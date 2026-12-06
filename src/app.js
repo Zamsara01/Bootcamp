@@ -20,6 +20,7 @@ const publicacionesRoutes = require('./routes/publicaciones.routes');
 const seguimientoRoutes = require('./routes/seguimiento.routes');
 const indicadoresRoutes = require('./routes/indicadores.routes');
 const integracionesRoutes = require('./routes/integraciones.routes');
+const iaAutopartesRoutes = require('./routes/iaAutopartes.routes');
 
 const app = express();
 
@@ -65,6 +66,7 @@ app.use('/api/pqr', pqrRoutes);
 app.use('/api/publicaciones', publicacionesRoutes);
 app.use('/api/seguimiento', seguimientoRoutes);
 app.use('/api/indicadores', indicadoresRoutes);
+app.use('/api/ia/autopartes', iaAutopartesRoutes);
 app.use('/api', integracionesRoutes);
 
 // Views y archivos multimedia persistentes

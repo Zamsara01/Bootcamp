@@ -38,6 +38,8 @@ const env = {
   defaultTestPassword: process.env.DEFAULT_TEST_PASSWORD || 'Carsystem2026!',
   uploadDir: process.env.UPLOAD_DIR || path.resolve(__dirname, '../../storage/uploads'),
   maxImageSizeBytes: Number(process.env.MAX_IMAGE_SIZE_BYTES || 2 * 1024 * 1024),
+  geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   database: getDatabaseConfig(),
 };
 

@@ -14,11 +14,13 @@ import {
   renderPublicaciones,
   renderSeguimiento,
   renderConfiguracion,
+  renderIdentificacionIA,
 } from './js/modules.js';
 
 const NAV_ITEMS = [
   { id: 'dashboard', path: '/dashboard', label: 'Dashboard', subtitle: 'Resumen operativo e indicadores', roles: ['asesor', 'gerencia'], render: renderDashboard },
   { id: 'productos', path: '/catalogo', label: 'Catálogo', subtitle: 'Catálogo de repuestos, compatibilidad y ficha técnica', roles: ['cliente', 'asesor', 'gerencia'], render: renderProductos },
+  { id: 'identificacion_ia', path: '/identificacion-ia', label: 'Identificación IA', subtitle: 'Reconocimiento visual de autopartes y benchmark', roles: ['cliente', 'asesor', 'gerencia'], render: renderIdentificacionIA },
   { id: 'inventario', path: '/inventario', label: 'Inventario', subtitle: 'Stock físico, registrado y alertas', roles: ['asesor', 'gerencia'], render: renderInventario },
   { id: 'clientes', path: '/clientes', label: 'Clientes', subtitle: 'Segmentación, registro y fichas', roles: ['asesor', 'gerencia'], render: renderClientes },
   { id: 'cotizaciones', path: '/cotizaciones', label: 'Cotizaciones', subtitle: 'Solicitudes, Rama A/B y bandeja', roles: ['cliente', 'asesor', 'gerencia'], render: renderCotizaciones },

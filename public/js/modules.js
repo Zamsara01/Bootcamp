@@ -1141,3 +1141,208 @@ export async function renderConfiguracion(container) {
   }
   await load();
 }
+
+// 13. IDENTIFICACIÓN DE AUTOPARTES CON IA
+export async function renderIdentificacionIA(container, ctx) {
+  container.innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2 class="card-title">Identificación de autopartes con IA</h2></div>
+        <p class="muted" style="margin-top:0;">
+          Sube una fotografía de la pieza automotriz (JPG, JPEG, PNG o WEBP, máx. 2 MB). La IA analiza rasgos visuales y compara contra el benchmark del catálogo CarSystem. <strong>La IA no fija precios, no modifica inventario ni crea productos automáticamente.</strong>
+        </p>
+        <div class="form-stack">
+          <label>Fotografía de la pieza *
+            <input type="file" id="aiPartFile" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          </label>
+          <div class="h-56 bg-[#F8FAFC] border border-[#D9DCE8] rounded flex items-center justify-center p-3 overflow-hidden">
+            <img id="aiPartPreview" src="${PLACEHOLDER_IMG}" alt="Vista previa de la pieza" class="max-h-full max-w-full object-contain" />
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button type="button" id="aiAnalyzeBtn" class="btn btn-primary" disabled>Analizar pieza</button>
+            <button type="button" id="aiClearBtn" class="btn btn-secondary hidden">Eliminar / reemplazar imagen</button>
+          </div>
+          <div id="aiStatusBox" class="muted hidden"></div>
+        </div>
+      </div>
+
+      <div class="card" id="aiResultCard">
+        <div class="card-head"><h2 class="card-title">Resultado del Análisis</h2></div>
+        <div id="aiResultBox">${emptyHtml('Sube una fotografía y presiona "Analizar pieza" para iniciar.')}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">Coincidencias del Benchmark y Catálogo</h2></div>
+      <div id="aiMatchesBox">${emptyHtml('Aquí aparecerán las posibles coincidencias ordenadas por relevancia.')}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">Historial de Identificaciones</h2></div>
+      <div id="aiHistoryBox">${loadingHtml()}</div>
+    </div>
+  `;
+
+  const fileInput = container.querySelector('#aiPartFile');
+  const previewImg = container.querySelector('#aiPartPreview');
+  const analyzeBtn = container.querySelector('#aiAnalyzeBtn');
+  const clearBtn = container.querySelector('#aiClearBtn');
+  const statusBox = container.querySelector('#aiStatusBox');
+  const resultBox = container.querySelector('#aiResultBox');
+  const matchesBox = container.querySelector('#aiMatchesBox');
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { previewImg.src = reader.result; };
+    reader.readAsDataURL(file);
+    analyzeBtn.disabled = false;
+    clearBtn.classList.remove('hidden');
+  });
+
+  clearBtn.addEventListener('click', () => {
+    fileInput.value = '';
+    previewImg.src = PLACEHOLDER_IMG;
+    analyzeBtn.disabled = true;
+    clearBtn.classList.add('hidden');
+    statusBox.classList.add('hidden');
+  });
+
+  async function loadHistory() {
+    try {
+      const { historial } = await api('/api/ia/autopartes/historial');
+      const hBox = container.querySelector('#aiHistoryBox');
+      if (historial.length === 0) {
+        hBox.innerHTML = emptyHtml('No hay identificaciones registradas aún.');
+        return;
+      }
+      hBox.innerHTML = `
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Archivo</th><th>Estado IA</th><th>Confirmación</th><th>SKU Confirmado</th><th>Fecha</th></tr></thead>
+          <tbody>
+            ${historial.map((h) => `
+              <tr>
+                <td><code>#${h.id}</code></td>
+                <td>${esc(h.imagen_nombre_original || '-')}</td>
+                <td><span class="pill pill-info">${esc(h.estado_identificacion)}</span></td>
+                <td><span class="pill ${h.confirmacion_usuario === 'confirmada' ? 'pill-success' : h.confirmacion_usuario === 'rechazada' ? 'pill-danger' : 'pill-warning'}">${esc(h.confirmacion_usuario)}</span></td>
+                <td>${h.sku_confirmado ? `<code>${esc(h.sku_confirmado)}</code>` : '-'}</td>
+                <td>${fmtDate(h.creado_en)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table></div>
+      `;
+    } catch (err) {
+      container.querySelector('#aiHistoryBox').innerHTML = `<div class="inline-alert">${esc(err.message)}</div>`;
+    }
+  }
+
+  function renderIdentificationOutput(ident) {
+    const ia = ident.resultado_ia || {};
+    const matches = ident.coincidencias || [];
+
+    resultBox.innerHTML = `
+      <div class="form-grid">
+        <div><strong>Estado:</strong><br/><span class="pill pill-info">${esc(ident.estado_identificacion)}</span></div>
+        <div><strong>Pieza detectada:</strong><br/>${esc(ia.nombre_pieza || 'No determinada')}</div>
+        <div><strong>Categoría:</strong><br/>${esc(ia.categoria_automotriz || 'N/A')}</div>
+        <div><strong>Componente / Material:</strong><br/>${esc(ia.tipo_componente || 'N/A')} &middot; ${esc(ia.material_aparente || 'N/A')}</div>
+        <div><strong>Fabricante visible:</strong><br/>${esc(ia.fabricante_visible || 'No visible')}</div>
+        <div><strong>Referencia visible:</strong><br/>${esc(ia.referencia_visible || 'No visible')}</div>
+        <div class="full-span"><strong>Función en el vehículo:</strong><br/>${esc(ia.funcion_vehiculo || 'N/A')}</div>
+        <div class="full-span"><strong>Características físicas:</strong><br/>${esc((ia.caracteristicas_fisicas || []).join(', ') || 'N/A')}</div>
+        <div class="full-span"><strong>Vehículos compatibles (con evidencia):</strong><br/>${esc((ia.vehiculos_compatibles || []).join(', ') || 'Sin evidencia suficiente')}</div>
+        <div class="full-span">
+          <button type="button" id="aiRejectBtn" class="btn btn-danger btn-sm">Rechazar identificación</button>
+        </div>
+      </div>
+    `;
+
+    resultBox.querySelector('#aiRejectBtn').addEventListener('click', async () => {
+      try {
+        await api(`/api/ia/autopartes/${ident.id}/confirmar`, {
+          method: 'POST',
+          body: JSON.stringify({ decision: 'rechazada' }),
+        });
+        toast('Identificación rechazada y registrada en auditoría', 'info');
+        await loadHistory();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
+    if (matches.length === 0) {
+      matchesBox.innerHTML = emptyHtml('No se encontraron coincidencias confiables en el catálogo de CarSystem.');
+      return;
+    }
+
+    matchesBox.innerHTML = `
+      <p class="muted" style="margin-top:0;">Nota: la similitud estimada es un índice de coincidencia de atributos y referencia; <strong>no equivale a certeza estadística</strong>.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        ${matches.map((m) => `
+          <article class="bg-white border border-[#D9DCE8] rounded p-4 flex flex-col justify-between gap-3">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="pill pill-info">Similitud est.: ${m.similitud_estimada}%</span>
+                <code>${esc(m.sku)}</code>
+              </div>
+              <div class="h-32 bg-[#F8FAFC] border border-[#E2E8F0] rounded flex items-center justify-center p-2">
+                <img src="${esc(m.imagen_referencia || PLACEHOLDER_IMG)}" alt="${esc(m.producto)}" class="max-h-full max-w-full object-contain" />
+              </div>
+              <h3 class="font-semibold text-[15px] m-0">${esc(m.producto)}</h3>
+              <p class="text-xs text-[#434655] m-0">${esc(m.marca)} &middot; ${esc(m.categoria)} &middot; Ref: ${esc(m.referencia_fabricante || 'N/A')}</p>
+              <p class="text-xs text-[#737686] m-0"><strong>Confianza:</strong> ${esc(m.nivel_confianza)} &middot; ${m.disponible ? `Stock: ${m.stock_fisico}` : 'Sin stock'}</p>
+              <p class="text-xs text-[#434655] m-0">${esc((m.coincidencias_caracteristicas || []).join(' · '))}</p>
+            </div>
+            <div class="flex gap-2 pt-2 border-t border-[#D9DCE8]">
+              <button type="button" class="btn btn-secondary btn-sm flex-1" data-ai-view="${esc(m.sku)}">Ver en catálogo</button>
+              <button type="button" class="btn btn-primary btn-sm flex-1" data-ai-confirm="${esc(m.sku)}">Confirmar pieza</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    `;
+
+    matchesBox.querySelectorAll('[data-ai-view]').forEach((b) => {
+      b.addEventListener('click', () => openProductModal(b.dataset.aiView, ctx, async () => {}));
+    });
+    matchesBox.querySelectorAll('[data-ai-confirm]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        try {
+          await api(`/api/ia/autopartes/${ident.id}/confirmar`, {
+            method: 'POST',
+            body: JSON.stringify({ decision: 'confirmada', sku_confirmado: b.dataset.aiConfirm }),
+          });
+          toast(`Pieza ${b.dataset.aiConfirm} confirmada`, 'success');
+          await loadHistory();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+  }
+
+  analyzeBtn.addEventListener('click', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    analyzeBtn.disabled = true;
+    statusBox.textContent = 'Analizando fotografía con Gemini Vision y comparando contra el benchmark...';
+    statusBox.classList.remove('hidden');
+    resultBox.innerHTML = loadingHtml();
+
+    try {
+      const fd = new FormData();
+      fd.append('imagen', file);
+      const { identificacion } = await api('/api/ia/autopartes/analizar', { method: 'POST', body: fd });
+      renderIdentificationOutput(identificacion);
+      toast('Análisis completado', 'success');
+      await loadHistory();
+    } catch (err) {
+      resultBox.innerHTML = `<div class="inline-alert">${esc(err.message)}</div>`;
+      toast(err.message, 'error');
+    } finally {
+      analyzeBtn.disabled = false;
+      statusBox.classList.add('hidden');
+    }
+  });
+
+  await loadHistory();
+}
