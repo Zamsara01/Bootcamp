@@ -3,7 +3,7 @@ const svg = (paths, size = 18) =>
 
 export const icons = {
   logo: `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-    <rect width="32" height="32" rx="8" fill="#ea580c"/>
+    <rect width="32" height="32" rx="8" fill="#1D5CE5"/>
     <path d="M8 20h16l-2-6.5a2 2 0 0 0-1.9-1.5H11.9a2 2 0 0 0-1.9 1.5L8 20Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
     <circle cx="11" cy="21.5" r="1.5" fill="#fff"/>
     <circle cx="21" cy="21.5" r="1.5" fill="#fff"/>

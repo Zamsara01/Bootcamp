@@ -4,6 +4,34 @@ const {
   updateProductPrice,
 } = require('../services/productoService');
 
+async function listPublic(req, res, next) {
+  try {
+    const productos = await listProducts(
+      {
+        marca: req.query.marca,
+        categoria: req.query.categoria,
+        compatibilidad: req.query.compatibilidad,
+        q: req.query.q,
+      },
+      'cliente'
+    );
+    const publico = productos.map((p) => ({
+      sku: p.sku,
+      producto: p.producto,
+      categoria: p.categoria,
+      precio_cop: p.precio_cop,
+      marca: p.marca,
+      compatibilidad: p.compatibilidad,
+      especificacion: p.especificacion,
+      garantia_meses: p.garantia_meses,
+      disponible: p.disponible,
+    }));
+    res.json({ productos: publico });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function list(req, res, next) {
   try {
     const productos = await listProducts(
@@ -44,4 +72,4 @@ async function patchPrice(req, res, next) {
   }
 }
 
-module.exports = { list, getBySku, patchPrice };
+module.exports = { listPublic, list, getBySku, patchPrice };

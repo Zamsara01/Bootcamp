@@ -7,6 +7,7 @@ const { getPool } = require('./config/database');
 const { errorHandler } = require('./middlewares/errorHandler');
 
 const authRoutes = require('./routes/auth.routes');
+const publicRoutes = require('./routes/public.routes');
 const policiesRoutes = require('./routes/policies.routes');
 const productosRoutes = require('./routes/productos.routes');
 const inventarioRoutes = require('./routes/inventario.routes');
@@ -52,6 +53,7 @@ app.get('/ready', async (req, res, next) => {
 });
 
 // API REST (Arquitectura MVC)
+app.use('/api/public', publicRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/politicas', policiesRoutes);
 app.use('/api/productos', productosRoutes);
