@@ -98,7 +98,12 @@ const Cliente = {
         c.segmento,
         COUNT(DISTINCT c.cliente_id)::int AS clientes,
         COALESCE(SUM(v.valor_cop), 0)::numeric AS total_ventas_cop,
-        MAX(v.fecha) AS ultima_compra
+        MAX(v.fecha) AS ultima_compra,
+        (MAX(v.fecha) + CASE
+          WHEN LOWER(c.segmento) LIKE '%taller%' THEN INTERVAL '30 days'
+          WHEN LOWER(c.segmento) LIKE '%flota%' THEN INTERVAL '45 days'
+          ELSE INTERVAL '90 days'
+        END)::date AS proxima_recompra
       FROM clientes c
       LEFT JOIN ventas v ON v.cliente_id = c.cliente_id
       GROUP BY c.segmento

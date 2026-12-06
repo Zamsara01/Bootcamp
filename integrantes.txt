@@ -1,0 +1,25 @@
+CarSystem 360 — Integrantes, URLs y Accesos del Jurado
+======================================================
+
+1. Integrantes del Equipo
+- [Nombre Integrante 1] — Rol técnico / Backend & BD — [correo@ejemplo.com]
+- [Nombre Integrante 2] — Rol técnico / Frontend & Integraciones — [correo@ejemplo.com]
+- [Nombre Integrante 3] — Frente de Negocio (Marketing / Contenidos / E-Commerce) — [correo@ejemplo.com]
+
+2. URLs de Acceso
+- Aplicación Web (Local): http://localhost:8080
+- Aplicación Web (Cloud Run): [Completar con URL publicada]
+- Healthcheck: /health | Readiness: /ready
+- Carpeta de Drive / Documentación adicional: [Completar enlace]
+
+3. Usuarios de Prueba por Rol (para el Jurado)
+Contraseña común de pruebas (DEFAULT_TEST_PASSWORD): Carsystem2026!
+
+- Rol CLIENTE (catálogo, búsqueda híbrida, identificación IA, solicitud de cotización con Ley 1581):
+  Correo: cliente@carsystem.test
+
+- Rol ASESOR (bandeja de cotizaciones Rama B, confirmación de precios, cierre ganada/perdida, inventario, clientes, seguimiento, base de conocimiento):
+  Correo: asesor@carsystem.test
+
+- Rol GERENCIA (todos los módulos, tablero completo con cartera por segmento, creación/edición de productos y precios, políticas globales, auditoría de cambios):
+  Correo: gerencia@carsystem.test

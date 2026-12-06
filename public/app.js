@@ -13,6 +13,7 @@ import {
   renderPqr,
   renderPublicaciones,
   renderSeguimiento,
+  renderBaseConocimiento,
   renderConfiguracion,
   renderIdentificacionIA,
 } from './js/modules.js';
@@ -27,9 +28,10 @@ const NAV_ITEMS = [
   { id: 'ventas', path: '/ventas', label: 'Ventas', subtitle: 'Historial de operaciones cerradas', roles: ['asesor', 'gerencia'], render: renderVentas },
   { id: 'campanas', path: '/campanas', label: 'Campañas', subtitle: 'Segmentación y retorno (ROAS)', roles: ['asesor', 'gerencia'], render: renderCampanas },
   { id: 'interacciones', path: '/interacciones', label: 'Interacciones', subtitle: 'Historial multicanal con clientes', roles: ['asesor', 'gerencia'], render: renderInteracciones },
-  { id: 'pqr', path: '/pqr', label: 'PQR', subtitle: 'Peticiones, quejas, reclamos y garantías', roles: ['asesor', 'gerencia'], render: renderPqr },
+  { id: 'pqr', path: '/pqr', label: 'PQR', subtitle: 'Peticiones, quejas, reclamos y garantías', roles: ['cliente', 'asesor', 'gerencia'], render: renderPqr },
   { id: 'publicaciones', path: '/publicaciones', label: 'Publicaciones', subtitle: 'Gestión comercial asociada a campañas', roles: ['asesor', 'gerencia'], render: renderPublicaciones },
   { id: 'seguimiento', path: '/seguimiento', label: 'Seguimiento', subtitle: 'Recordatorios, ofertas y opt-out', roles: ['asesor', 'gerencia'], render: renderSeguimiento },
+  { id: 'base_conocimiento', path: '/base-conocimiento', label: 'Base Conocimiento', subtitle: 'Preguntas frecuentes para Gemini y asesores', roles: ['asesor', 'gerencia'], render: renderBaseConocimiento },
   { id: 'configuracion', path: '/configuracion', label: 'Configuración', subtitle: 'Políticas globales y auditoría', roles: ['gerencia'], render: renderConfiguracion },
 ];
 
@@ -332,15 +334,104 @@ document.getElementById('notifBtn').addEventListener('click', () => {
   document.getElementById('notifPopover').classList.toggle('hidden');
 });
 
-document.getElementById('profileBtn').addEventListener('click', () => {
-  openModal('Perfil de Usuario', `
+document.getElementById('profileBtn').addEventListener('click', async () => {
+  const body = openModal('Perfil de Usuario y PQR', `
     <div class="form-stack">
-      <div><strong>Nombre:</strong> ${esc(state.user.nombre)}</div>
-      <div><strong>Correo:</strong> ${esc(state.user.correo)}</div>
-      <div><strong>Rol activo:</strong> <span class="pill pill-info">${esc(state.user.rol)}</span></div>
-      <p class="muted">Los módulos visibles y acciones permitidas se aplican tanto en interfaz como en el backend Express (Control 1 y 2).</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.6rem;padding-bottom:0.75rem;border-bottom:1px solid #e2e8f0;">
+        <div><strong>Nombre:</strong><br/>${esc(state.user.nombre)}</div>
+        <div><strong>Correo:</strong><br/>${esc(state.user.correo)}</div>
+        <div><strong>Rol activo:</strong><br/><span class="pill pill-info">${esc(state.user.rol)}</span></div>
+      </div>
+
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.5rem;">
+          <strong>Sistema de PQR (Peticiones, Quejas, Reclamos y Garantías)</strong>
+          <button type="button" class="btn btn-secondary btn-sm" id="profGoPqrBtn">Ver módulo PQR</button>
+        </div>
+        <div id="profPqrList" class="muted">Cargando PQR...</div>
+      </div>
+
+      <form id="profPqrForm" class="form-grid" style="padding-top:0.75rem;border-top:1px solid #e2e8f0;">
+        <label>Tipo de solicitud *
+          <select id="profPqrTipo" required>
+            <option value="Garantía">Garantía</option>
+            <option value="Petición">Petición</option>
+            <option value="Queja">Queja</option>
+            <option value="Reclamo">Reclamo</option>
+          </select>
+        </label>
+        <label>SKU / Cotización (opcional)
+          <input type="text" id="profPqrRef" placeholder="Ej. FR-101 o COT-0097" />
+        </label>
+        <label class="full-span">Descripción *
+          <textarea id="profPqrDesc" rows="2" required placeholder="Describe tu petición, queja, reclamo o garantía..."></textarea>
+        </label>
+        <div class="full-span" style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary btn-sm">Enviar PQR</button>
+        </div>
+      </form>
     </div>
   `);
+
+  body.querySelector('#profGoPqrBtn').addEventListener('click', () => {
+    closeModal();
+    navigate('pqr');
+  });
+
+  async function loadProfilePqrs() {
+    const box = body.querySelector('#profPqrList');
+    try {
+      const { pqr } = await api('/api/pqr');
+      if (!pqr.length) {
+        box.innerHTML = '<p class="muted" style="margin:0;">No tienes PQR registradas aún.</p>';
+        return;
+      }
+      box.innerHTML = `
+        <div class="table-wrap" style="max-height:180px;overflow:auto;">
+          <table>
+            <thead><tr><th>ID</th><th>Tipo</th><th>Descripción</th><th>Estado</th></tr></thead>
+            <tbody>
+              ${pqr.slice(0, 5).map((p) => `
+                <tr>
+                  <td><code>${esc(p.pqr_id)}</code></td>
+                  <td>${esc(p.tipo)}</td>
+                  <td>${esc((p.descripcion || '').slice(0, 60))}</td>
+                  <td><span class="pill ${p.estado === 'Cerrada' ? 'pill-success' : 'pill-warning'}">${esc(p.estado)}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } catch (err) {
+      box.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    }
+  }
+
+  body.querySelector('#profPqrForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ref = body.querySelector('#profPqrRef').value.trim();
+    const isCot = /^COT-/i.test(ref);
+    try {
+      await api('/api/pqr', {
+        method: 'POST',
+        body: JSON.stringify({
+          tipo: body.querySelector('#profPqrTipo').value,
+          canal: 'Web',
+          sku: ref && !isCot ? ref : null,
+          cotizacion_id: ref && isCot ? ref.toUpperCase() : null,
+          descripcion: body.querySelector('#profPqrDesc').value,
+        }),
+      });
+      toast('PQR registrada correctamente', 'success');
+      body.querySelector('#profPqrForm').reset();
+      await loadProfilePqrs();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
+  await loadProfilePqrs();
 });
 
 let searchTimer;

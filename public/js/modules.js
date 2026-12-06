@@ -20,6 +20,8 @@ export async function renderDashboard(container, ctx) {
   const alerts = data.alertas_inventario || [];
   const activity = data.actividad_reciente || [];
   const campanas = data.campanas_roas || [];
+  const convSeg = data.conversion_por_segmento || [];
+  const rec = data.recuperacion_y_embudo || {};
 
   const maxRoas = Math.max(1, ...campanas.map((c) => Number(c.roas || 0)));
 
@@ -86,6 +88,25 @@ export async function renderDashboard(container, ctx) {
     <div class="grid-2">
       <div class="card">
         <div class="card-head">
+          <h2 class="card-title">Conversión por Segmento &amp; Embudo</h2>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>Embudo: Solicitadas / Respondidas / Ganadas / Perdidas</span><strong>${rec.solicitadas || 0} / ${rec.respondidas || 0} / ${rec.ganadas || 0} / ${rec.perdidas || 0}</strong></div>
+          <div class="bar-track"><div class="bar-fill info" style="width:${rec.solicitadas ? Math.min(100, (Number(rec.ganadas || 0) / Number(rec.solicitadas)) * 100) : 0}%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>Recuperadas tras recordatorio (Seguimiento)</span><strong>${rec.recuperadas_seguimiento || 0} / ${rec.total_con_seguimiento || 0}</strong></div>
+          <div class="bar-track"><div class="bar-fill success" style="width:${rec.total_con_seguimiento ? Math.min(100, (Number(rec.recuperadas_seguimiento || 0) / Number(rec.total_con_seguimiento)) * 100) : 0}%"></div></div>
+        </div>
+        ${convSeg.length === 0 ? emptyHtml('Sin cotizaciones segmentadas aún.') : `
+          <div class="table-wrap" style="margin-top:0.75rem;"><table><thead><tr><th>Segmento</th><th>Total</th><th>Ganadas</th><th>Cierre %</th></tr></thead><tbody>
+            ${convSeg.map((s) => `<tr><td>${esc(s.segmento)}</td><td>${s.total}</td><td>${s.ganadas}</td><td><strong>${s.tasa_cierre_pct ?? 0}%</strong></td></tr>`).join('')}
+          </tbody></table></div>
+        `}
+      </div>
+
+      <div class="card">
+        <div class="card-head">
           <h2 class="card-title">Alertas de Inventario (Stock &le; Mínimo)</h2>
         </div>
         ${alerts.length === 0 ? emptyHtml('Sin alertas de stock bajo.') : `
@@ -94,24 +115,24 @@ export async function renderDashboard(container, ctx) {
           </tbody></table></div>
         `}
       </div>
+    </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Actividad Reciente (Auditoría)</h2>
-        </div>
-        ${activity.length === 0 ? emptyHtml('Sin actividad registrada aún.') : `
-          <div class="table-wrap"><table><thead><tr><th>Acción</th><th>Entidad</th><th>Usuario</th><th>Fecha</th></tr></thead><tbody>
-            ${activity.map((a) => `<tr><td><strong>${esc(a.accion)}</strong></td><td>${esc(a.entidad)} (${esc(a.entidad_id)})</td><td>${esc(a.usuario_correo)}</td><td>${fmtDate(a.creado_en)}</td></tr>`).join('')}
-          </tbody></table></div>
-        `}
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">Actividad Reciente (Auditoría)</h2>
       </div>
+      ${activity.length === 0 ? emptyHtml('Sin actividad registrada aún.') : `
+        <div class="table-wrap"><table><thead><tr><th>Acción</th><th>Entidad</th><th>Usuario</th><th>Fecha</th></tr></thead><tbody>
+          ${activity.map((a) => `<tr><td><strong>${esc(a.accion)}</strong></td><td>${esc(a.entidad)} (${esc(a.entidad_id)})</td><td>${esc(a.usuario_correo)}</td><td>${fmtDate(a.creado_en)}</td></tr>`).join('')}
+        </tbody></table></div>
+      `}
     </div>
 
     ${ctx.user.rol === 'gerencia' && data.cartera_por_segmento ? `
       <div class="card">
         <div class="card-head"><h2 class="card-title">Cartera por Segmento (Solo Gerencia)</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>Segmento</th><th>Clientes</th><th>Total Ventas</th><th>Última Compra</th></tr></thead><tbody>
-          ${data.cartera_por_segmento.map((s) => `<tr><td>${esc(s.segmento)}</td><td>${s.clientes}</td><td>${cop(s.total_ventas_cop)}</td><td>${fmtDate(s.ultima_compra)}</td></tr>`).join('')}
+        <div class="table-wrap"><table><thead><tr><th>Segmento</th><th>Clientes</th><th>Total Ventas</th><th>Última Compra</th><th>Próxima Recompra Est.</th></tr></thead><tbody>
+          ${data.cartera_por_segmento.map((s) => `<tr><td>${esc(s.segmento)}</td><td>${s.clientes}</td><td>${cop(s.total_ventas_cop)}</td><td>${fmtDate(s.ultima_compra)}</td><td>${fmtDate(s.proxima_recompra)}</td></tr>`).join('')}
         </tbody></table></div>
       </div>
     ` : ''}
@@ -872,15 +893,19 @@ export async function renderVentas(container, ctx) {
 
 // 7. CAMPAÑAS
 export async function renderCampanas(container) {
-  container.innerHTML = `<div class="card"><div class="card-head"><h2 class="card-title">Campañas Comerciales y ROAS</h2></div><div id="cmpBox">${loadingHtml()}</div></div>`;
+  container.innerHTML = `<div class="card"><div class="card-head"><h2 class="card-title">Campañas Comerciales, ROAS y Enlaces UTM</h2></div><div id="cmpBox">${loadingHtml()}</div></div>`;
   const { campanas } = await api('/api/campanas');
   const box = container.querySelector('#cmpBox');
   if (campanas.length === 0) { box.innerHTML = emptyHtml('Sin campañas registradas.'); return; }
   box.innerHTML = `
     <div class="table-wrap"><table>
-      <thead><tr><th>ID</th><th>Campaña</th><th>Canal</th><th>Fechas</th><th>Inversión</th><th>Cotiz. / Ventas</th><th>Valor Ventas</th><th>ROAS</th></tr></thead>
+      <thead><tr><th>ID</th><th>Campaña</th><th>Canal</th><th>Fechas</th><th>Inversión</th><th>Cotiz. / Ventas</th><th>Valor Ventas</th><th>ROAS</th><th>Decisión</th><th>Enlace</th></tr></thead>
       <tbody>
-        ${campanas.map((c) => `
+        ${campanas.map((c) => {
+          const roasNum = Number(c.roas || 0);
+          const decision = roasNum >= 1 ? '<span class="pill pill-success">Mantener</span>' : '<span class="pill pill-danger">Evaluar pausa</span>';
+          const utmUrl = `${window.location.origin}/catalogo?utm_campaign=${encodeURIComponent(c.campana_id)}`;
+          return `
           <tr>
             <td><code>${esc(c.campana_id)}</code></td>
             <td><strong>${esc(c.nombre)}</strong><br/><span class="muted">${esc(c.objetivo_declarado || '')}</span></td>
@@ -889,12 +914,24 @@ export async function renderCampanas(container) {
             <td>${cop(c.inversion_cop)}</td>
             <td>${c.cotizaciones_con_origen} / ${c.ventas_con_origen}</td>
             <td>${cop(c.valor_ventas_con_origen_cop)}</td>
-            <td><span class="pill ${Number(c.roas) >= 1 ? 'pill-success' : 'pill-warning'}">${c.roas}x</span></td>
-          </tr>
-        `).join('')}
+            <td><span class="pill ${roasNum >= 1 ? 'pill-success' : 'pill-warning'}">${c.roas}x</span></td>
+            <td>${decision}</td>
+            <td><button type="button" class="btn btn-secondary btn-sm" data-copy-utm="${esc(utmUrl)}">Copiar UTM</button></td>
+          </tr>`;
+        }).join('')}
       </tbody>
     </table></div>
   `;
+  box.querySelectorAll('[data-copy-utm]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copyUtm);
+        toast('Enlace UTM copiado al portapapeles', 'success');
+      } catch {
+        toast(`Enlace UTM: ${btn.dataset.copyUtm}`, 'info');
+      }
+    });
+  });
 }
 
 // 8. INTERACCIONES
@@ -970,11 +1007,12 @@ export async function renderInteracciones(container) {
 }
 
 // 9. PQR
-export async function renderPqr(container) {
+export async function renderPqr(container, ctx) {
+  const canManage = ctx?.user?.rol === 'asesor' || ctx?.user?.rol === 'gerencia';
   container.innerHTML = `
     <div class="card">
       <div class="card-head">
-        <h2 class="card-title">Gestión de PQR (Peticiones, Quejas y Reclamos)</h2>
+        <h2 class="card-title">${canManage ? 'Gestión de PQR (Peticiones, Quejas y Reclamos)' : 'Mis PQR (Peticiones, Quejas y Reclamos)'}</h2>
         <button class="btn btn-primary" id="newPqrBtn">Registrar PQR</button>
       </div>
       <div id="pqrBox">${loadingHtml()}</div>
@@ -987,7 +1025,7 @@ export async function renderPqr(container) {
     if (pqr.length === 0) { box.innerHTML = emptyHtml('No hay PQR registradas.'); return; }
     box.innerHTML = `
       <div class="table-wrap"><table>
-        <thead><tr><th>ID</th><th>Fecha</th><th>Tipo</th><th>Cliente</th><th>Descripción</th><th>Estado</th><th>Acción</th></tr></thead>
+        <thead><tr><th>ID</th><th>Fecha</th><th>Tipo</th><th>Cliente</th><th>Descripción</th><th>Estado</th><th>${canManage ? 'Acción' : 'Resolución'}</th></tr></thead>
         <tbody>
           ${pqr.map((p) => `
             <tr>
@@ -997,7 +1035,7 @@ export async function renderPqr(container) {
               <td>${esc(p.nombre_cliente || p.cliente_id || '-')}</td>
               <td>${esc(p.descripcion)}</td>
               <td><span class="pill ${p.estado === 'Cerrada' ? 'pill-success' : 'pill-warning'}">${esc(p.estado)}</span></td>
-              <td>${p.estado !== 'Cerrada' ? `<button class="btn btn-secondary btn-sm" data-close-pqr="${esc(p.pqr_id)}">Cerrar</button>` : `${p.dias_resolucion ?? 0} días`}</td>
+              <td>${p.estado !== 'Cerrada' ? (canManage ? `<button class="btn btn-secondary btn-sm" data-close-pqr="${esc(p.pqr_id)}">Cerrar</button>` : '<span class="muted">En revisión</span>') : `${p.dias_resolucion ?? 0} días`}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -1019,7 +1057,7 @@ export async function renderPqr(container) {
     const body = openModal('Registrar PQR', `
       <form id="newPqrForm" class="form-grid">
         <label>Tipo *<select id="pTipo" required><option value="Garantía">Garantía</option><option value="Reclamo">Reclamo</option><option value="Petición">Petición</option><option value="Queja">Queja</option></select></label>
-        <label>Canal *<select id="pCanal" required><option value="WhatsApp">WhatsApp</option><option value="Teléfono">Teléfono</option><option value="Correo">Correo</option></select></label>
+        <label>Canal *<select id="pCanal" required><option value="Web">Web</option><option value="WhatsApp">WhatsApp</option><option value="Teléfono">Teléfono</option><option value="Correo">Correo</option></select></label>
         <label>ID Cliente (opcional)<input type="text" id="pCli" placeholder="C001" /></label>
         <label>SKU (opcional)<input type="text" id="pSku" placeholder="FR-101" /></label>
         <label class="full-span">Descripción *<textarea id="pDesc" rows="3" required></textarea></label>
@@ -1115,6 +1153,80 @@ export async function renderSeguimiento(container) {
       }));
     });
   }
+  await load();
+}
+
+// 11B. BASE DE CONOCIMIENTO (GEMINI / ASESOR)
+export async function renderBaseConocimiento(container, ctx) {
+  const isGerencia = ctx.user.rol === 'gerencia';
+  container.innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">Base de Conocimiento (Respuestas Oficiales para IA y Asesores)</h2>
+        ${isGerencia ? '<button type="button" class="btn btn-primary btn-sm" id="newKbBtn">+ Nueva Pregunta</button>' : ''}
+      </div>
+      <div id="kbBox">${loadingHtml()}</div>
+    </div>
+  `;
+
+  async function load() {
+    const { base_conocimiento } = await api('/api/base-conocimiento');
+    const box = container.querySelector('#kbBox');
+    if (base_conocimiento.length === 0) {
+      box.innerHTML = emptyHtml('Sin entradas en la base de conocimiento.');
+      return;
+    }
+    box.innerHTML = `
+      <div class="table-wrap"><table>
+        <thead><tr><th>Categoría</th><th>Pregunta</th><th>Respuesta Oficial</th></tr></thead>
+        <tbody>
+          ${base_conocimiento.map((k) => `
+            <tr>
+              <td><span class="pill pill-info">${esc(k.categoria)}</span></td>
+              <td><strong>${esc(k.pregunta)}</strong></td>
+              <td>${esc(k.respuesta)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table></div>
+    `;
+  }
+
+  if (isGerencia) {
+    container.querySelector('#newKbBtn').addEventListener('click', () => {
+      const body = openModal('Agregar Pregunta a Base de Conocimiento', `
+        <form id="kbForm">
+          <div class="form-group"><label>Categoría</label><input id="kbCat" required placeholder="Ej. Garantía, Envíos, Pagos" /></div>
+          <div class="form-group"><label>Pregunta</label><input id="kbPreg" required /></div>
+          <div class="form-group"><label>Respuesta Oficial</label><textarea id="kbResp" rows="3" required></textarea></div>
+          <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+            <button type="button" class="btn btn-secondary" id="kbCancel">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+          </div>
+        </form>
+      `);
+      body.querySelector('#kbCancel').addEventListener('click', closeModal);
+      body.querySelector('#kbForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('/api/base-conocimiento', {
+            method: 'POST',
+            body: JSON.stringify({
+              categoria: body.querySelector('#kbCat').value,
+              pregunta: body.querySelector('#kbPreg').value,
+              respuesta: body.querySelector('#kbResp').value,
+            }),
+          });
+          closeModal();
+          toast('Pregunta agregada a la base de conocimiento', 'success');
+          await load();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    });
+  }
+
   await load();
 }
 

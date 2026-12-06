@@ -6,9 +6,8 @@ const pqrController = require('../controllers/pqr.controller');
 const router = express.Router();
 
 router.use(authenticate);
-router.use(requireRole('asesor', 'gerencia'));
 router.get('/', pqrController.list);
 router.post('/', pqrController.create);
-router.patch('/:id', pqrController.update);
+router.patch('/:id', requireRole('asesor', 'gerencia'), pqrController.update);
 
 module.exports = router;

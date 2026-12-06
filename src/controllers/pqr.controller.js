@@ -4,7 +4,8 @@ const { recordAudit } = require('../services/auditService');
 
 async function list(req, res, next) {
   try {
-    const pqr = await PQR.findAllDetailed();
+    const userEmail = req.user.rol === 'cliente' ? req.user.correo : null;
+    const pqr = await PQR.findAllDetailed({ userEmail });
     res.json({ pqr });
   } catch (err) {
     next(err);

@@ -88,6 +88,9 @@ code {
 .sidebar {
   width: 256px;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
   background: var(--bg-sidebar);
   color: #e2e8f0;
   display: flex;

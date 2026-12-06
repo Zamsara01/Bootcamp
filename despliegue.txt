@@ -1,0 +1,22 @@
+CarSystem 360 — Despliegue y Acceso al Prototipo
+=================================================
+
+1. Con qué se construyó
+- Backend: Node.js 20 + Express.js (API REST modular MVC).
+- Base de datos: PostgreSQL 16 con migraciones SQL idempotentes, pg_trgm/unaccent y semilla automática desde data/raw/*.csv.
+- Frontend: HTML5, CSS3, Tailwind CDN y JavaScript ES Modules servido desde public/.
+- Automatización e IA: Webhooks integrables con Make/AppSheet (Rama A automática con existencias; Rama B clasificación y borrador con Gemini sin fijar precios ni cerrar ventas) + reconocimiento visual de autopartes en /identificacion-ia.
+- Contenerización y Nube: Docker, Docker Compose y despliegue objetivo en Google Cloud Platform (Cloud Run, Cloud SQL for PostgreSQL, Secret Manager, Artifact Registry y Cloud Build). Ver Docs/Architecture/cloud-decisions.md y Docs/Guides/gcp-deployment.md.
+
+2. Dónde quedó
+- Repositorio y ejecución local reproducible: docker-compose.yml (servicios app en puerto 8080 y db PostgreSQL 16 en puerto 5432).
+- URL local: http://localhost:8080
+- URL publicada (Cloud Run): [Completar con la URL del servicio Cloud Run si fue desplegado]
+
+3. Cómo se entra y se prueba
+1) Ejecutar: docker compose up --build
+2) Esperar a que /ready responda {"status":"ready","database":"connected"}.
+3) Abrir http://localhost:8080 e iniciar sesión con los usuarios de prueba definidos en integrantes.txt.
+4) Para pruebas automatizadas:
+   - Unitarias: npm test
+   - Integración (con PostgreSQL): npm run test:integration

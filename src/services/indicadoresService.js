@@ -13,6 +13,8 @@ async function getDashboardIndicators(rol) {
     conteos_generales,
     alertas_inventario,
     actividad_reciente,
+    conversion_por_segmento,
+    recuperacion_y_embudo,
   ] = await Promise.all([
     Cotizacion.getHistoricalMetrics(),
     Cotizacion.getLiveMetrics(),
@@ -21,6 +23,8 @@ async function getDashboardIndicators(rol) {
     Cliente.getGeneralCounts(),
     Inventario.getLowStockAlerts(),
     Auditoria.listRecentSummary(8),
+    Cotizacion.getConversionBySegment(),
+    Cotizacion.getRecoveryAndFunnelMetrics(),
   ]);
 
   const response = {
@@ -31,6 +35,8 @@ async function getDashboardIndicators(rol) {
     alertas_inventario,
     actividad_reciente,
     campanas_roas,
+    conversion_por_segmento,
+    recuperacion_y_embudo,
   };
 
   if (rol === 'gerencia') {

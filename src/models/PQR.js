@@ -1,14 +1,22 @@
 const { getPool } = require('../config/database');
 
 const PQR = {
-  async findAllDetailed(dbClient = null) {
+  async findAllDetailed({ userEmail = null } = {}, dbClient = null) {
     const client = dbClient || getPool();
-    const { rows } = await client.query(`
-      SELECT p.*, c.nombre AS nombre_cliente
-      FROM pqr p
-      LEFT JOIN clientes c ON c.cliente_id = p.cliente_id
-      ORDER BY p.fecha DESC NULLS LAST, p.pqr_id DESC
-    `);
+    const params = [];
+    let whereClause = '';
+    if (userEmail) {
+      params.push(userEmail);
+      whereClause = `WHERE LOWER(COALESCE(p.responsable, '')) = LOWER($1) OR LOWER(COALESCE(c.correo, '')) = LOWER($1)`;
+    }
+    const { rows } = await client.query(
+      `SELECT p.*, c.nombre AS nombre_cliente
+       FROM pqr p
+       LEFT JOIN clientes c ON c.cliente_id = p.cliente_id
+       ${whereClause}
+       ORDER BY p.fecha DESC NULLS LAST, p.pqr_id DESC`,
+      params
+    );
     return rows;
   },
 

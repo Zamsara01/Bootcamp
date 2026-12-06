@@ -193,6 +193,41 @@ const Cotizacion = {
     `);
     return rows[0];
   },
+
+  async getConversionBySegment(dbClient = null) {
+    const client = dbClient || getPool();
+    const { rows } = await client.query(`
+      SELECT
+        tipo_cliente AS segmento,
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE estado = 'Ganada')::int AS ganadas,
+        COUNT(*) FILTER (WHERE estado = 'Perdida')::int AS perdidas,
+        ROUND(
+          (COUNT(*) FILTER (WHERE estado = 'Ganada')::numeric /
+           NULLIF(COUNT(*) FILTER (WHERE estado IN ('Ganada', 'Perdida')), 0)) * 100, 1
+        ) AS tasa_cierre_pct
+      FROM cotizaciones
+      GROUP BY tipo_cliente
+      ORDER BY total DESC
+    `);
+    return rows;
+  },
+
+  async getRecoveryAndFunnelMetrics(dbClient = null) {
+    const client = dbClient || getPool();
+    const { rows } = await client.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM cotizaciones) AS solicitadas,
+        (SELECT COUNT(*)::int FROM cotizaciones WHERE hora_respuesta IS NOT NULL) AS respondidas,
+        (SELECT COUNT(*)::int FROM cotizaciones WHERE estado = 'Ganada') AS ganadas,
+        (SELECT COUNT(*)::int FROM cotizaciones WHERE estado = 'Perdida') AS perdidas,
+        (SELECT COUNT(*)::int FROM seguimiento s
+         JOIN cotizaciones c ON c.id_cotizacion = s.id_cotizacion
+         WHERE s.mensajes_enviados > 0 AND c.estado = 'Ganada') AS recuperadas_seguimiento,
+        (SELECT COUNT(*)::int FROM seguimiento WHERE mensajes_enviados > 0) AS total_con_seguimiento
+    `);
+    return rows[0];
+  },
 };
 
 module.exports = Cotizacion;

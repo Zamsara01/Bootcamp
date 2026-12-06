@@ -301,14 +301,20 @@ async function seedDatabase() {
       );
     }
 
-    // 13. Base de conocimiento inicial para Gemini (solo si está vacía)
+    // 13. Base de conocimiento inicial para Gemini (10 preguntas mínimas del expediente)
     const kbCount = await client.query('SELECT COUNT(*)::int AS total FROM base_conocimiento');
     if (kbCount.rows[0].total === 0) {
       const kbRows = [
-        ['Garantía', '¿Qué garantía tienen los repuestos?', 'Todos los repuestos cuentan con garantía según la ficha técnica del SKU (entre 6 y 12 meses).'],
+        ['Garantía', '¿Qué garantía tienen los repuestos?', 'Todos los repuestos cuentan con garantía según la ficha técnica del SKU (entre 3 y 12 meses) por defectos de fabricación.'],
         ['Tiempos', '¿Cuánto tarda la reposición cuando no hay existencias?', 'El tiempo de reposición depende del SKU (entre 2 y 7 días hábiles); un asesor confirmará fecha exacta y precio.'],
-        ['Pagos', '¿Qué condiciones de pago manejan?', 'Manejamos pago de contado para particulares y crédito a 30 días para talleres aprobados.'],
-        ['Política IA', '¿Puede la IA dar precios o descuentos especiales?', 'No. El precio oficial solo lo calcula la regla automática con existencias o lo confirma un asesor comercial.'],
+        ['Pagos', '¿Qué condiciones de pago manejan?', 'Manejamos pago de contado para particulares y crédito a 30 días para talleres aprobados con cupo vigente.'],
+        ['Política IA', '¿Puede la IA dar precios o descuentos especiales?', 'No. El precio oficial solo lo calcula la regla automática con existencias o lo confirma un asesor comercial autorizado.'],
+        ['Vigencia', '¿Cuánto tiempo es válido el precio de una cotización?', 'Las cotizaciones emitidas tienen una vigencia estándar de 15 días calendario a partir de la respuesta oficial.'],
+        ['Compatibilidad', '¿Cómo verifico si un repuesto sirve para mi vehículo?', 'Consulta la compatibilidad por marca, línea y año en la ficha del catálogo o indica placa/referencia OEM al solicitar cotización.'],
+        ['Entregas', '¿Hacen envíos a domicilio o entrega en taller?', 'Sí, despachamos el mismo día en el Área Metropolitana para referencias con stock físico disponible y envíos nacionales en 24-48 h.'],
+        ['Descuentos', '¿Tienen descuentos por volumen o para talleres recurrentes?', 'Los descuentos vigentes dependen de la política configurada por Gerencia y del segmento del cliente, respetando siempre el margen mínimo del 20%.'],
+        ['Garantías y PQR', '¿Cómo radico una petición, queja o solicitud de garantía?', 'Puedes registrar tu PQR indicando el número de cotización o venta, motivo y evidencia para seguimiento inmediato por un asesor.'],
+        ['Privacidad', '¿Cómo manejan mis datos personales y mensajes de seguimiento?', 'Cumplimos la Ley 1581: solicitamos consentimiento explícito, la autorización de seguimiento es opcional y puedes darte de baja en cualquier momento (máx. 2 mensajes).'],
       ];
       for (const [categoria, pregunta, respuesta] of kbRows) {
         await client.query(
