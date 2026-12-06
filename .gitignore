@@ -1,0 +1,35 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs & Temp
+*.log
+tmp/
+temp/
+
+# Dependencies & Build Artifacts (generic)
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+
+# Agent local/credential files (keep .agents/skills/ tracked for team SDD workflow)
+.agents/*.local*
+.agents/auth*
+.agents/credentials*
