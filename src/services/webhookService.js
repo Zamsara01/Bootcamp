@@ -1,4 +1,8 @@
-const { getPool } = require('../db/pool');
+const { withTransaction } = require('../config/database');
+const WebhookEvento = require('../models/WebhookEvento');
+const Cotizacion = require('../models/Cotizacion');
+const Seguimiento = require('../models/Seguimiento');
+const BaseConocimiento = require('../models/BaseConocimiento');
 const { AppError } = require('../utils/errors');
 const { createQuote } = require('./cotizacionService');
 const { recordAudit } = require('./auditService');
@@ -9,27 +13,23 @@ async function executeIdempotent({ idempotencyKey, origen, endpoint, payload }, 
   }
 
   const key = `${endpoint}:${String(idempotencyKey).trim()}`;
-  const pool = getPool();
-
-  const existing = await pool.query(
-    'SELECT respuesta FROM webhook_eventos WHERE idempotency_key = $1',
-    [key]
-  );
-  if (existing.rows.length > 0) {
+  const existing = await WebhookEvento.findByKey(key);
+  if (existing) {
     return {
-      ...existing.rows[0].respuesta,
+      ...existing.respuesta,
       idempotent_replay: true,
     };
   }
 
   const result = await handler();
 
-  await pool.query(
-    `INSERT INTO webhook_eventos (idempotency_key, origen, endpoint, payload, respuesta, estado)
-     VALUES ($1, $2, $3, $4, $5, 'procesado')
-     ON CONFLICT (idempotency_key) DO NOTHING`,
-    [key, origen, endpoint, JSON.stringify(payload || {}), JSON.stringify(result)]
-  );
+  await WebhookEvento.insertIfNotExists({
+    idempotencyKey: key,
+    origen,
+    endpoint,
+    payload,
+    respuesta: result,
+  });
 
   return {
     ...result,
@@ -52,10 +52,7 @@ async function processAppSheetQuote(payload, idempotencyKey) {
       };
       const cotizacion = await createQuote(payload, actor);
       const ruta = cotizacion.tiene_existencias ? 'RAMA_A_AUTOMATICA' : 'RAMA_B_BANDEJA_ASESOR';
-      return {
-        ruta,
-        cotizacion,
-      };
+      return { ruta, cotizacion };
     }
   );
 }
@@ -76,11 +73,7 @@ async function processGeminiDraft(payload, idempotencyKey) {
   }
 
   if (!payload.id_cotizacion || !payload.urgencia || !payload.borrador_ia) {
-    throw new AppError(
-      400,
-      'id_cotizacion, urgencia y borrador_ia son obligatorios',
-      'INVALID_GEMINI_PAYLOAD'
-    );
+    throw new AppError(400, 'id_cotizacion, urgencia y borrador_ia son obligatorios', 'INVALID_GEMINI_PAYLOAD');
   }
 
   if (!['Alta', 'Media', 'Baja'].includes(payload.urgencia)) {
@@ -95,20 +88,12 @@ async function processGeminiDraft(payload, idempotencyKey) {
       payload,
     },
     async () => {
-      const pool = getPool();
-      const { rows } = await pool.query(
-        `UPDATE cotizaciones
-         SET urgencia = $1,
-             borrador_ia = $2,
-             modificado_por = 'make-gemini',
-             modificado_en = NOW()
-         WHERE id_cotizacion = $3
-           AND estado = 'En bandeja'
-         RETURNING id_cotizacion, estado, urgencia, borrador_ia`,
-        [payload.urgencia, String(payload.borrador_ia).trim(), payload.id_cotizacion]
-      );
+      const updated = await Cotizacion.updateAiDraft(payload.id_cotizacion, {
+        urgencia: payload.urgencia,
+        borrador_ia: String(payload.borrador_ia).trim(),
+      });
 
-      if (rows.length === 0) {
+      if (!updated) {
         throw new AppError(
           404,
           `Cotización '${payload.id_cotizacion}' no encontrada o no está 'En bandeja'`,
@@ -122,41 +107,16 @@ async function processGeminiDraft(payload, idempotencyKey) {
         entidad: 'cotizaciones',
         entidadId: payload.id_cotizacion,
         accion: 'AI_DRAFT_ENRICHMENT',
-        datosNuevos: { urgencia: payload.urgencia, borrador_ia: rows[0].borrador_ia },
+        datosNuevos: { urgencia: payload.urgencia, borrador_ia: updated.borrador_ia },
       });
 
-      return { cotizacion: rows[0] };
+      return { cotizacion: updated };
     }
   );
 }
 
 async function listPendingFollowups() {
-  const pool = getPool();
-  const { rows } = await pool.query(`
-    SELECT
-      s.id_cotizacion,
-      s.mensajes_enviados,
-      s.ultimo_envio,
-      c.cliente_nombre,
-      c.cliente_correo,
-      c.sku,
-      c.estado,
-      c.motivo_cierre,
-      c.fecha_solicitud,
-      c.hora_respuesta,
-      CASE
-        WHEN c.estado = 'Ganada' AND s.mensajes_enviados = 0 THEN 'encuesta'
-        WHEN c.estado = 'Perdida' AND LOWER(COALESCE(c.motivo_cierre, '')) LIKE '%precio%' AND s.mensajes_enviados < 2 THEN 'oferta'
-        WHEN c.estado = 'Respondida' AND c.hora_respuesta < NOW() - INTERVAL '24 hours' AND s.mensajes_enviados < 2 THEN 'recordatorio'
-        ELSE NULL
-      END AS tipo_seguimiento
-    FROM seguimiento s
-    JOIN cotizaciones c ON c.id_cotizacion = s.id_cotizacion
-    WHERE s.autoriza_seguimiento = TRUE
-      AND s.baja = FALSE
-      AND s.mensajes_enviados < 2
-  `);
-
+  const rows = await Seguimiento.findPendingCandidates();
   return rows.filter((r) => r.tipo_seguimiento !== null);
 }
 
@@ -172,19 +132,12 @@ async function recordFollowupResult(payload, idempotencyKey) {
       endpoint: 'make_seguimiento_resultado',
       payload,
     },
-    async () => {
-      const pool = getPool();
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        const { rows } = await client.query(
-          'SELECT * FROM seguimiento WHERE id_cotizacion = $1 FOR UPDATE',
-          [payload.id_cotizacion]
-        );
-        if (rows.length === 0) {
+    async () =>
+      withTransaction(async (client) => {
+        const seg = await Seguimiento.findByIdForUpdate(payload.id_cotizacion, client);
+        if (!seg) {
           throw new AppError(404, 'Registro de seguimiento no encontrado', 'FOLLOWUP_NOT_FOUND');
         }
-        const seg = rows[0];
         if (!seg.autoriza_seguimiento) {
           throw new AppError(409, 'El cliente no autorizó el seguimiento', 'FOLLOWUP_NOT_AUTHORIZED');
         }
@@ -195,15 +148,10 @@ async function recordFollowupResult(payload, idempotencyKey) {
           throw new AppError(409, 'Límite máximo de 2 mensajes de seguimiento alcanzado', 'FOLLOWUP_LIMIT_REACHED');
         }
 
-        const updated = await client.query(
-          `UPDATE seguimiento
-           SET mensajes_enviados = mensajes_enviados + 1,
-               ultimo_envio = NOW(),
-               tipo_ultimo_mensaje = $1,
-               actualizado_en = NOW()
-           WHERE id_cotizacion = $2
-           RETURNING *`,
-          [String(payload.tipo_mensaje), payload.id_cotizacion]
+        const updated = await Seguimiento.incrementSent(
+          payload.id_cotizacion,
+          String(payload.tipo_mensaje),
+          client
         );
 
         await recordAudit(
@@ -213,20 +161,13 @@ async function recordFollowupResult(payload, idempotencyKey) {
             entidad: 'seguimiento',
             entidadId: payload.id_cotizacion,
             accion: 'FOLLOWUP_SENT',
-            datosNuevos: updated.rows[0],
+            datosNuevos: updated,
           },
           client
         );
 
-        await client.query('COMMIT');
-        return { seguimiento: updated.rows[0] };
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
-      } finally {
-        client.release();
-      }
-    }
+        return { seguimiento: updated };
+      })
   );
 }
 
@@ -234,26 +175,15 @@ async function optOutFollowup(idCotizacion) {
   if (!idCotizacion) {
     throw new AppError(400, 'id_cotizacion es obligatorio', 'MISSING_QUOTE_ID');
   }
-  const pool = getPool();
-  const { rows } = await pool.query(
-    `UPDATE seguimiento
-     SET baja = TRUE, actualizado_en = NOW()
-     WHERE id_cotizacion = $1
-     RETURNING *`,
-    [idCotizacion]
-  );
-  if (rows.length === 0) {
+  const updated = await Seguimiento.setOptOut(idCotizacion);
+  if (!updated) {
     throw new AppError(404, 'Registro de seguimiento no encontrado', 'FOLLOWUP_NOT_FOUND');
   }
-  return rows[0];
+  return updated;
 }
 
 async function getKnowledgeBase() {
-  const pool = getPool();
-  const { rows } = await pool.query(
-    'SELECT id, categoria, pregunta, respuesta FROM base_conocimiento WHERE activo = TRUE ORDER BY id ASC'
-  );
-  return rows;
+  return BaseConocimiento.findAllActive();
 }
 
 module.exports = {

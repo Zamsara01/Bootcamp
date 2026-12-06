@@ -1,4 +1,4 @@
-const { getPool } = require('../db/pool');
+const Politica = require('../models/Politica');
 const { AppError } = require('../utils/errors');
 const { recordAudit } = require('./auditService');
 
@@ -49,10 +49,7 @@ function hasSufficientStock(stockFisico, cantidadSolicitada) {
 }
 
 async function getPolicies(dbClient = null) {
-  const client = dbClient || getPool();
-  const { rows } = await client.query(
-    'SELECT clave, valor, descripcion, actualizado_por, actualizado_en FROM configuracion_negocio ORDER BY clave'
-  );
+  const rows = await Politica.getAllPolicies(dbClient);
   const map = { ...DEFAULT_POLICIES };
   for (const r of rows) {
     if (r.clave === 'vigencia_dias') map.vigencia_dias = Number(r.valor);
@@ -63,7 +60,6 @@ async function getPolicies(dbClient = null) {
 }
 
 async function updatePolicy(clave, valor, actor, dbClient = null) {
-  const client = dbClient || getPool();
   if (clave === 'vigencia_dias') {
     const num = Number(valor);
     if (!Number.isInteger(num) || num < 1 || num > 365) {
@@ -78,22 +74,12 @@ async function updatePolicy(clave, valor, actor, dbClient = null) {
     throw new AppError(400, `Política '${clave}' no editable`, 'UNKNOWN_POLICY');
   }
 
-  const prevRes = await client.query(
-    'SELECT clave, valor FROM configuracion_negocio WHERE clave = $1',
-    [clave]
-  );
-  if (prevRes.rows.length === 0) {
+  const prev = await Politica.getPolicyByKey(clave, dbClient);
+  if (!prev) {
     throw new AppError(404, `Política '${clave}' no encontrada`, 'POLICY_NOT_FOUND');
   }
 
-  const anterior = prevRes.rows[0].valor;
-  const { rows } = await client.query(
-    `UPDATE configuracion_negocio
-     SET valor = $1, actualizado_por = $2, actualizado_en = NOW()
-     WHERE clave = $3
-     RETURNING clave, valor, descripcion, actualizado_por, actualizado_en`,
-    [String(valor), actor.correo, clave]
-  );
+  const updated = await Politica.updatePolicyValue(clave, valor, actor.correo, dbClient);
 
   await recordAudit(
     {
@@ -102,36 +88,24 @@ async function updatePolicy(clave, valor, actor, dbClient = null) {
       entidad: 'configuracion_negocio',
       entidadId: clave,
       accion: 'UPDATE_POLICY',
-      datosAnteriores: { valor: anterior },
+      datosAnteriores: { valor: prev.valor },
       datosNuevos: { valor: String(valor) },
     },
-    client
+    dbClient
   );
 
-  return rows[0];
+  return updated;
 }
 
 async function getDiscounts(dbClient = null) {
-  const client = dbClient || getPool();
-  const { rows } = await client.query(
-    'SELECT tipo_cliente, porcentaje_descuento, activo, actualizado_por, actualizado_en FROM descuentos_tipo_cliente ORDER BY tipo_cliente'
-  );
-  return rows;
+  return Politica.getAllDiscounts(dbClient);
 }
 
 async function getDiscountForClientType(tipoCliente, dbClient = null) {
-  const client = dbClient || getPool();
-  const { rows } = await client.query(
-    `SELECT porcentaje_descuento
-     FROM descuentos_tipo_cliente
-     WHERE LOWER(tipo_cliente) = LOWER($1) AND activo = TRUE`,
-    [tipoCliente]
-  );
-  return rows.length > 0 ? Number(rows[0].porcentaje_descuento) : 0;
+  return Politica.getActiveDiscountByClientType(tipoCliente, dbClient);
 }
 
 async function upsertDiscount(tipoCliente, porcentajeDescuento, activo, actor, dbClient = null) {
-  const client = dbClient || getPool();
   const pct = Number(porcentajeDescuento);
   if (!tipoCliente || !String(tipoCliente).trim()) {
     throw new AppError(400, 'tipo_cliente es obligatorio', 'INVALID_CLIENT_TYPE');
@@ -140,37 +114,24 @@ async function upsertDiscount(tipoCliente, porcentajeDescuento, activo, actor, d
     throw new AppError(400, 'porcentaje_descuento debe estar entre 0 y 100', 'INVALID_DISCOUNT');
   }
 
-  const prev = await client.query(
-    'SELECT tipo_cliente, porcentaje_descuento, activo FROM descuentos_tipo_cliente WHERE tipo_cliente = $1',
-    [tipoCliente.trim()]
-  );
-
-  const { rows } = await client.query(
-    `INSERT INTO descuentos_tipo_cliente (tipo_cliente, porcentaje_descuento, activo, actualizado_por, actualizado_en)
-     VALUES ($1, $2, $3, $4, NOW())
-     ON CONFLICT (tipo_cliente)
-     DO UPDATE SET porcentaje_descuento = EXCLUDED.porcentaje_descuento,
-                   activo = EXCLUDED.activo,
-                   actualizado_por = EXCLUDED.actualizado_por,
-                   actualizado_en = NOW()
-     RETURNING tipo_cliente, porcentaje_descuento, activo, actualizado_por, actualizado_en`,
-    [tipoCliente.trim(), pct, activo !== false, actor.correo]
-  );
+  const cleanType = tipoCliente.trim();
+  const prev = await Politica.findDiscountByClientType(cleanType, dbClient);
+  const updated = await Politica.upsertDiscount(cleanType, pct, activo !== false, actor.correo, dbClient);
 
   await recordAudit(
     {
       usuarioCorreo: actor.correo,
       rol: actor.rol,
       entidad: 'descuentos_tipo_cliente',
-      entidadId: tipoCliente.trim(),
-      accion: prev.rows.length > 0 ? 'UPDATE_DISCOUNT' : 'CREATE_DISCOUNT',
-      datosAnteriores: prev.rows[0] || null,
-      datosNuevos: rows[0],
+      entidadId: cleanType,
+      accion: prev ? 'UPDATE_DISCOUNT' : 'CREATE_DISCOUNT',
+      datosAnteriores: prev || null,
+      datosNuevos: updated,
     },
-    client
+    dbClient
   );
 
-  return rows[0];
+  return updated;
 }
 
 module.exports = {

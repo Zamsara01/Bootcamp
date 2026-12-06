@@ -3,16 +3,22 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const { env } = require('./config/env');
-const { getPool } = require('./db/pool');
+const { getPool } = require('./config/database');
 const { errorHandler } = require('./middlewares/errorHandler');
 
 const authRoutes = require('./routes/auth.routes');
 const policiesRoutes = require('./routes/policies.routes');
 const productosRoutes = require('./routes/productos.routes');
-const cotizacionesRoutes = require('./routes/cotizaciones.routes');
+const inventarioRoutes = require('./routes/inventario.routes');
 const clientesRoutes = require('./routes/clientes.routes');
+const cotizacionesRoutes = require('./routes/cotizaciones.routes');
+const ventasRoutes = require('./routes/ventas.routes');
+const campanasRoutes = require('./routes/campanas.routes');
+const interaccionesRoutes = require('./routes/interacciones.routes');
+const pqrRoutes = require('./routes/pqr.routes');
+const publicacionesRoutes = require('./routes/publicaciones.routes');
+const seguimientoRoutes = require('./routes/seguimiento.routes');
 const indicadoresRoutes = require('./routes/indicadores.routes');
-const operacionesRoutes = require('./routes/operaciones.routes');
 const integracionesRoutes = require('./routes/integraciones.routes');
 
 const app = express();
@@ -45,17 +51,23 @@ app.get('/ready', async (req, res, next) => {
   }
 });
 
-// API REST
+// API REST (Arquitectura MVC)
 app.use('/api/auth', authRoutes);
 app.use('/api/politicas', policiesRoutes);
 app.use('/api/productos', productosRoutes);
-app.use('/api/cotizaciones', cotizacionesRoutes);
+app.use('/api/inventario', inventarioRoutes);
 app.use('/api/clientes', clientesRoutes);
+app.use('/api/cotizaciones', cotizacionesRoutes);
+app.use('/api/ventas', ventasRoutes);
+app.use('/api/campanas', campanasRoutes);
+app.use('/api/interacciones', interaccionesRoutes);
+app.use('/api/pqr', pqrRoutes);
+app.use('/api/publicaciones', publicacionesRoutes);
+app.use('/api/seguimiento', seguimientoRoutes);
 app.use('/api/indicadores', indicadoresRoutes);
-app.use('/api', operacionesRoutes);
 app.use('/api', integracionesRoutes);
 
-// Frontend estático HTML/CSS/JS (Spec 001)
+// Views (Frontend HTML/CSS/JS servido por Express)
 app.use(express.static(path.join(__dirname, '../public')));
 
 app.use(errorHandler);

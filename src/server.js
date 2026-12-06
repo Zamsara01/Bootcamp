@@ -1,7 +1,7 @@
 const { env, validateEnv } = require('./config/env');
 const { runMigrations } = require('./db/migrate');
 const { seedDatabase } = require('./db/seed');
-const { closePool } = require('./db/pool');
+const { closePool } = require('./config/database');
 const app = require('./app');
 
 async function startServer() {

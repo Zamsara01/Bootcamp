@@ -1,4 +1,9 @@
-const { getPool } = require('../db/pool');
+const { withTransaction } = require('../config/database');
+const Cotizacion = require('../models/Cotizacion');
+const Producto = require('../models/Producto');
+const Inventario = require('../models/Inventario');
+const Venta = require('../models/Venta');
+const Seguimiento = require('../models/Seguimiento');
 const { AppError } = require('../utils/errors');
 const {
   getPolicies,
@@ -41,39 +46,19 @@ function sanitizeQuoteForRole(row, rol) {
   return copy;
 }
 
-async function generateQuoteId(client) {
-  const { rows } = await client.query(
-    `SELECT COALESCE(MAX(SUBSTRING(id_cotizacion FROM '[0-9]+')::int), 96) + 1 AS next_num
-     FROM cotizaciones`
-  );
-  const nextNum = rows[0].next_num || 97;
-  return `COT-${String(nextNum).padStart(4, '0')}`;
-}
-
 async function createQuote(input, actor) {
   validateQuoteCompleteness(input);
-  const pool = getPool();
-  const client = await pool.connect();
 
-  try {
-    await client.query('BEGIN');
-
-    const skuRes = await client.query(
-      `SELECT p.sku, p.producto, p.precio_cop, i.stock_fisico, i.costo_promedio_cop
-       FROM productos p
-       JOIN inventario i ON i.sku = p.sku
-       WHERE UPPER(p.sku) = UPPER($1)`,
-      [String(input.sku).trim()]
-    );
-    if (skuRes.rows.length === 0) {
+  return withTransaction(async (client) => {
+    const prod = await Producto.findWithInventoryBySku(String(input.sku).trim(), client);
+    if (!prod) {
       throw new AppError(404, `SKU '${input.sku}' no encontrado`, 'SKU_NOT_FOUND');
     }
 
-    const prod = skuRes.rows[0];
     const cantidad = Number(input.cantidad);
     const { values: policies } = await getPolicies(client);
     const tieneExistencias = hasSufficientStock(prod.stock_fisico, cantidad);
-    const idCotizacion = await generateQuoteId(client);
+    const idCotizacion = await Cotizacion.getNextId(client);
     const autorizaSeguimiento = input.autoriza_seguimiento === true;
 
     let precioCotizado = null;
@@ -105,47 +90,33 @@ async function createQuote(input, actor) {
       estado = 'Respondida';
     }
 
-    const { rows } = await client.query(
-      `INSERT INTO cotizaciones (
-        id_cotizacion, cliente_id, cliente_nombre, cliente_correo, sku, cantidad,
-        tipo_cliente, canal, autorizacion_ley_1581, autoriza_seguimiento,
-        tiene_existencias, precio_cotizado, descuento_aplicado, margen_calculado,
-        vigencia_hasta, hora_respuesta, respondida_por, estado, creado_por, modificado_por
-      ) VALUES (
-        $1,$2,$3,$4,$5,$6,
-        $7,$8,$9,$10,
-        $11,$12,$13,$14,
-        $15,$16,$17,$18,$19,$20
-      ) RETURNING *`,
-      [
-        idCotizacion,
-        input.cliente_id || null,
-        String(input.cliente_nombre).trim(),
-        String(input.cliente_correo).trim(),
-        prod.sku,
+    const created = await Cotizacion.create(
+      {
+        id_cotizacion: idCotizacion,
+        cliente_id: input.cliente_id || null,
+        cliente_nombre: String(input.cliente_nombre).trim(),
+        cliente_correo: String(input.cliente_correo).trim(),
+        sku: prod.sku,
         cantidad,
-        String(input.tipo_cliente).trim(),
-        String(input.canal).trim(),
-        true,
-        autorizaSeguimiento,
-        tieneExistencias,
-        precioCotizado,
-        descuentoAplicado,
-        margenCalculado,
-        vigenciaHasta,
-        horaRespuesta,
-        respondidaPor,
+        tipo_cliente: String(input.tipo_cliente).trim(),
+        canal: String(input.canal).trim(),
+        autorizacion_ley_1581: true,
+        autoriza_seguimiento: autorizaSeguimiento,
+        tiene_existencias: tieneExistencias,
+        precio_cotizado: precioCotizado,
+        descuento_aplicado: descuentoAplicado,
+        margen_calculado: margenCalculado,
+        vigencia_hasta: vigenciaHasta,
+        hora_respuesta: horaRespuesta,
+        respondida_por: respondidaPor,
         estado,
-        actor.correo,
-        actor.correo,
-      ]
+        creado_por: actor.correo,
+        modificado_por: actor.correo,
+      },
+      client
     );
 
-    await client.query(
-      `INSERT INTO seguimiento (id_cotizacion, autoriza_seguimiento, baja, mensajes_enviados)
-       VALUES ($1, $2, FALSE, 0)`,
-      [idCotizacion, autorizaSeguimiento]
-    );
+    await Seguimiento.create(idCotizacion, autorizaSeguimiento, client);
 
     await recordAudit(
       {
@@ -154,67 +125,29 @@ async function createQuote(input, actor) {
         entidad: 'cotizaciones',
         entidadId: idCotizacion,
         accion: tieneExistencias ? 'CREATE_QUOTE_AUTO_RAMA_A' : 'CREATE_QUOTE_INBOX_RAMA_B',
-        datosNuevos: rows[0],
+        datosNuevos: created,
       },
       client
     );
 
-    await client.query('COMMIT');
-    return sanitizeQuoteForRole(rows[0], actor.rol);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
+    return sanitizeQuoteForRole(created, actor.rol);
+  });
 }
 
 async function listQuotes({ estado } = {}, actor) {
-  const pool = getPool();
-  const conditions = [];
-  const params = [];
-
-  if (actor.rol === 'cliente') {
-    params.push(actor.correo);
-    conditions.push(`LOWER(c.cliente_correo) = LOWER($${params.length})`);
-  }
-  if (estado) {
-    params.push(estado);
-    conditions.push(`c.estado = $${params.length}`);
-  }
-
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const { rows } = await pool.query(
-    `SELECT c.*, p.producto AS nombre_producto, p.marca, i.stock_fisico
-     FROM cotizaciones c
-     JOIN productos p ON p.sku = c.sku
-     JOIN inventario i ON i.sku = c.sku
-     ${where}
-     ORDER BY c.fecha_solicitud DESC`,
-    params
-  );
-
+  const rows = await Cotizacion.findAll({
+    clienteCorreo: actor.rol === 'cliente' ? actor.correo : null,
+    estado,
+  });
   return rows.map((r) => sanitizeQuoteForRole(r, actor.rol));
 }
 
 async function respondQuote(idCotizacion, { precio_cotizado, vigencia_dias, allowMarginOverride = false }, actor) {
-  const pool = getPool();
-  const client = await pool.connect();
-
-  try {
-    await client.query('BEGIN');
-    const qRes = await client.query(
-      `SELECT c.*, i.costo_promedio_cop
-       FROM cotizaciones c
-       JOIN inventario i ON i.sku = c.sku
-       WHERE c.id_cotizacion = $1
-       FOR UPDATE OF c`,
-      [idCotizacion]
-    );
-    if (qRes.rows.length === 0) {
+  return withTransaction(async (client) => {
+    const quote = await Cotizacion.findByIdWithCostForUpdate(idCotizacion, client);
+    if (!quote) {
       throw new AppError(404, `Cotización '${idCotizacion}' no encontrada`, 'QUOTE_NOT_FOUND');
     }
-    const quote = qRes.rows[0];
     if (quote.estado === 'Ganada' || quote.estado === 'Perdida') {
       throw new AppError(409, 'La cotización ya está cerrada', 'QUOTE_ALREADY_CLOSED');
     }
@@ -228,34 +161,28 @@ async function respondQuote(idCotizacion, { precio_cotizado, vigencia_dias, allo
     const costo = Number(quote.costo_promedio_cop);
     const margen = calculateGrossMargin(precio, costo);
 
-    if (margen < policies.margen_minimo) {
-      if (!(allowMarginOverride && actor.rol === 'gerencia')) {
-        const minPrice = calculateMinimumAllowedPrice(costo, policies.margen_minimo);
-        throw new AppError(
-          422,
-          `Precio debajo del margen mínimo (${(policies.margen_minimo * 100).toFixed(0)}%). Mínimo: $${minPrice} COP`,
-          'MARGIN_BELOW_MINIMUM',
-          { precio_minimo_cop: minPrice }
-        );
-      }
+    if (margen < policies.margen_minimo && !(allowMarginOverride && actor.rol === 'gerencia')) {
+      const minPrice = calculateMinimumAllowedPrice(costo, policies.margen_minimo);
+      throw new AppError(
+        422,
+        `Precio debajo del margen mínimo (${(policies.margen_minimo * 100).toFixed(0)}%). Mínimo: $${minPrice} COP`,
+        'MARGIN_BELOW_MINIMUM',
+        { precio_minimo_cop: minPrice }
+      );
     }
 
     const days = Number(vigencia_dias || policies.vigencia_dias);
     const vigenciaHasta = addCalendarDays(new Date(), days);
 
-    const { rows } = await client.query(
-      `UPDATE cotizaciones
-       SET precio_cotizado = $1,
-           margen_calculado = $2,
-           vigencia_hasta = $3,
-           hora_respuesta = COALESCE(hora_respuesta, NOW()),
-           respondida_por = 'asesor',
-           estado = 'Respondida',
-           modificado_por = $4,
-           modificado_en = NOW()
-       WHERE id_cotizacion = $5
-       RETURNING *`,
-      [precio, margen, vigenciaHasta, actor.correo, idCotizacion]
+    const updated = await Cotizacion.updateResponse(
+      idCotizacion,
+      {
+        precio_cotizado: precio,
+        margen_calculado: margen,
+        vigencia_hasta: vigenciaHasta,
+        modificado_por: actor.correo,
+      },
+      client
     );
 
     await recordAudit(
@@ -271,14 +198,8 @@ async function respondQuote(idCotizacion, { precio_cotizado, vigencia_dias, allo
       client
     );
 
-    await client.query('COMMIT');
-    return sanitizeQuoteForRole(rows[0], actor.rol);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
+    return sanitizeQuoteForRole(updated, actor.rol);
+  });
 }
 
 async function closeQuote(idCotizacion, { estado, motivo_cierre, allowExpiredOverride = false }, actor) {
@@ -289,19 +210,11 @@ async function closeQuote(idCotizacion, { estado, motivo_cierre, allowExpiredOve
     throw new AppError(400, 'motivo_cierre es obligatorio al cerrar una cotización', 'MISSING_CLOSE_REASON');
   }
 
-  const pool = getPool();
-  const client = await pool.connect();
-
-  try {
-    await client.query('BEGIN');
-    const qRes = await client.query(
-      'SELECT * FROM cotizaciones WHERE id_cotizacion = $1 FOR UPDATE',
-      [idCotizacion]
-    );
-    if (qRes.rows.length === 0) {
+  return withTransaction(async (client) => {
+    const quote = await Cotizacion.findByIdForUpdate(idCotizacion, client);
+    if (!quote) {
       throw new AppError(404, `Cotización '${idCotizacion}' no encontrada`, 'QUOTE_NOT_FOUND');
     }
-    const quote = qRes.rows[0];
     if (quote.estado === 'Ganada' || quote.estado === 'Perdida') {
       throw new AppError(409, 'La cotización ya fue cerrada previamente', 'QUOTE_ALREADY_CLOSED');
     }
@@ -310,24 +223,19 @@ async function closeQuote(idCotizacion, { estado, motivo_cierre, allowExpiredOve
       if (!quote.precio_cotizado || Number(quote.precio_cotizado) <= 0) {
         throw new AppError(422, 'No se puede cerrar como Ganada sin un precio cotizado confirmado', 'MISSING_QUOTED_PRICE');
       }
-      if (isQuoteExpired(quote.vigencia_hasta)) {
-        if (!(allowExpiredOverride && actor.rol === 'gerencia')) {
-          throw new AppError(
-            422,
-            'La cotización está vencida; requiere autorización de gerencia para cerrarse como Ganada',
-            'QUOTE_EXPIRED'
-          );
-        }
+      if (isQuoteExpired(quote.vigencia_hasta) && !(allowExpiredOverride && actor.rol === 'gerencia')) {
+        throw new AppError(
+          422,
+          'La cotización está vencida; requiere autorización de gerencia para cerrarse como Ganada',
+          'QUOTE_EXPIRED'
+        );
       }
 
-      const invRes = await client.query(
-        'SELECT stock_fisico FROM inventario WHERE sku = $1 FOR UPDATE',
-        [quote.sku]
-      );
-      if (invRes.rows.length === 0) {
+      const inv = await Inventario.findStockForUpdate(quote.sku, client);
+      if (!inv) {
         throw new AppError(404, `Inventario no encontrado para SKU '${quote.sku}'`, 'INVENTORY_NOT_FOUND');
       }
-      const stockActual = Number(invRes.rows[0].stock_fisico);
+      const stockActual = Number(inv.stock_fisico);
       if (!hasSufficientStock(stockActual, quote.cantidad)) {
         throw new AppError(
           409,
@@ -336,35 +244,26 @@ async function closeQuote(idCotizacion, { estado, motivo_cierre, allowExpiredOve
         );
       }
 
-      await client.query(
-        'UPDATE inventario SET stock_fisico = stock_fisico - $1, actualizado_en = NOW() WHERE sku = $2',
-        [quote.cantidad, quote.sku]
-      );
-
-      const ventaId = `V-${idCotizacion}`;
-      await client.query(
-        `INSERT INTO ventas (venta_id, cotizacion_id, fecha, cliente_id, sku, cantidad, valor_cop, origen)
-         VALUES ($1, $2, CURRENT_DATE, $3, $4, $5, $6, 'operacion')`,
-        [
-          ventaId,
-          idCotizacion,
-          quote.cliente_id,
-          quote.sku,
-          quote.cantidad,
-          Number(quote.precio_cotizado) * Number(quote.cantidad),
-        ]
+      await Inventario.decrementPhysicalStock(quote.sku, quote.cantidad, client);
+      await Venta.create(
+        {
+          venta_id: `V-${idCotizacion}`,
+          cotizacion_id: idCotizacion,
+          cliente_id: quote.cliente_id,
+          sku: quote.sku,
+          cantidad: quote.cantidad,
+          valor_cop: Number(quote.precio_cotizado) * Number(quote.cantidad),
+          origen: 'operacion',
+        },
+        client
       );
     }
 
-    const { rows } = await client.query(
-      `UPDATE cotizaciones
-       SET estado = $1,
-           motivo_cierre = $2,
-           modificado_por = $3,
-           modificado_en = NOW()
-       WHERE id_cotizacion = $4
-       RETURNING *`,
-      [estado, String(motivo_cierre).trim(), actor.correo, idCotizacion]
+    const cleanReason = String(motivo_cierre).trim();
+    const updated = await Cotizacion.closeQuote(
+      idCotizacion,
+      { estado, motivo_cierre: cleanReason, modificado_por: actor.correo },
+      client
     );
 
     await recordAudit(
@@ -375,19 +274,13 @@ async function closeQuote(idCotizacion, { estado, motivo_cierre, allowExpiredOve
         entidadId: idCotizacion,
         accion: estado === 'Ganada' ? 'CLOSE_WON' : 'CLOSE_LOST',
         datosAnteriores: { estado: quote.estado },
-        datosNuevos: { estado, motivo_cierre: String(motivo_cierre).trim() },
+        datosNuevos: { estado, motivo_cierre: cleanReason },
       },
       client
     );
 
-    await client.query('COMMIT');
-    return sanitizeQuoteForRole(rows[0], actor.rol);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
+    return sanitizeQuoteForRole(updated, actor.rol);
+  });
 }
 
 module.exports = {
