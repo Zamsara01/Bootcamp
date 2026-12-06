@@ -1,0 +1,37 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/carsystem-360:${COMMIT_SHA}'
+      - '.'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/carsystem-360:${COMMIT_SHA}'
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_SERVICE_NAME}'
+      - '--image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/carsystem-360:${COMMIT_SHA}'
+      - '--region=${_REGION}'
+      - '--platform=managed'
+      - '--service-account=${_RUNTIME_SA}@${PROJECT_ID}.iam.gserviceaccount.com'
+      - '--add-cloudsql-instances=${_CLOUD_SQL_INSTANCE}'
+      - '--set-env-vars=NODE_ENV=production,CLOUD_SQL_CONNECTION_NAME=${_CLOUD_SQL_INSTANCE},PGDATABASE=carsystem,PGUSER=carsystem,AUTO_MIGRATE=true,AUTO_SEED=false'
+      - '--set-secrets=PGPASSWORD=carsystem-pg-password:latest,JWT_SECRET=carsystem-jwt-secret:latest,WEBHOOK_TOKEN=carsystem-webhook-token:latest'
+      - '--allow-unauthenticated'
+
+substitutions:
+  _REGION: us-central1
+  _AR_REPO: carsystem-repo
+  _SERVICE_NAME: carsystem-360
+  _RUNTIME_SA: carsystem-run-sa
+  _CLOUD_SQL_INSTANCE: REPLACE_WITH_PROJECT_REGION_INSTANCE
+
+images:
+  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/carsystem-360:${COMMIT_SHA}'

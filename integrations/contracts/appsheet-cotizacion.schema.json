@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AppSheetCotizacionWebhookRequest",
+  "type": "object",
+  "required": [
+    "sku",
+    "cantidad",
+    "cliente_nombre",
+    "cliente_correo",
+    "tipo_cliente",
+    "canal",
+    "autorizacion_ley_1581"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "description": "Identificador único de evento para idempotencia (alternativa a X-Idempotency-Key)" },
+    "cliente_id": { "type": "string" },
+    "cliente_nombre": { "type": "string", "minLength": 1 },
+    "cliente_correo": { "type": "string", "format": "email" },
+    "sku": { "type": "string", "minLength": 1 },
+    "cantidad": { "type": "integer", "minimum": 1 },
+    "tipo_cliente": { "type": "string", "minLength": 1 },
+    "canal": { "type": "string", "minLength": 1 },
+    "autorizacion_ley_1581": { "type": "boolean", "const": true },
+    "autoriza_seguimiento": { "type": "boolean", "default": false }
+  },
+  "additionalProperties": false
+}

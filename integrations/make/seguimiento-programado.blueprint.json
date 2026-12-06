@@ -1,0 +1,44 @@
+{
+  "name": "Carsystem 360 - Escenario 2: Seguimiento Automático",
+  "scheduling": {
+    "interval_minutes_produccion": 15,
+    "interval_minutes_jurado": 2
+  },
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "mapper": {
+        "url": "{{BACKEND_BASE_URL}}/api/integraciones/seguimiento/pendientes",
+        "method": "GET",
+        "headers": { "X-Webhook-Token": "{{MAKE_WEBHOOK_TOKEN}}" }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "array": "{{1.data.pendientes}}"
+    },
+    {
+      "id": 3,
+      "module": "email:ActionSendEmail",
+      "note": "Enviar recordatorio / oferta / encuesta según tipo_seguimiento, incluyendo enlace de baja"
+    },
+    {
+      "id": 4,
+      "module": "http:ActionSendData",
+      "mapper": {
+        "url": "{{BACKEND_BASE_URL}}/api/webhooks/make/seguimiento-resultado",
+        "method": "POST",
+        "headers": {
+          "X-Webhook-Token": "{{MAKE_WEBHOOK_TOKEN}}",
+          "X-Idempotency-Key": "seg-{{2.id_cotizacion}}-{{2.mensajes_enviados}}"
+        },
+        "body": {
+          "id_cotizacion": "{{2.id_cotizacion}}",
+          "tipo_mensaje": "{{2.tipo_seguimiento}}"
+        }
+      }
+    }
+  ]
+}

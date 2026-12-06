@@ -1,0 +1,62 @@
+{
+  "name": "Carsystem 360 - Escenario 1: Cotización Rama A y Rama B (Gemini)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "metadata": { "note": "Configurar Webhook en Make y copiar URL al Bot de AppSheet" }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "mapper": {
+        "url": "{{BACKEND_BASE_URL}}/api/webhooks/appsheet/cotizaciones",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "X-Webhook-Token": "{{MAKE_WEBHOOK_TOKEN}}",
+          "X-Idempotency-Key": "{{1.event_id}}"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicRouter",
+      "routes": [
+        {
+          "name": "Rama A - Con existencias",
+          "filter": "{{2.data.ruta}} == 'RAMA_A_AUTOMATICA'",
+          "next": {
+            "module": "email:ActionSendEmail",
+            "note": "Enviar correo al cliente con precio_cotizado y vigencia_hasta"
+          }
+        },
+        {
+          "name": "Rama B - Sin existencias",
+          "filter": "{{2.data.ruta}} == 'RAMA_B_BANDEJA_ASESOR'",
+          "steps": [
+            {
+              "module": "http:ActionSendData",
+              "note": "Consultar GET {{BACKEND_BASE_URL}}/api/integraciones/base-conocimiento"
+            },
+            {
+              "module": "google-gemini:generateContent",
+              "note": "Usar clave en conexión Make (Control 4). Prompt: clasificar urgencia (Alta/Media/Baja) y redactar borrador usando SOLO base_conocimiento. Prohibido fijar precio o cerrar venta."
+            },
+            {
+              "module": "http:ActionSendData",
+              "mapper": {
+                "url": "{{BACKEND_BASE_URL}}/api/webhooks/make/gemini-borrador",
+                "method": "POST",
+                "headers": {
+                  "X-Webhook-Token": "{{MAKE_WEBHOOK_TOKEN}}",
+                  "X-Idempotency-Key": "gemini-{{1.event_id}}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

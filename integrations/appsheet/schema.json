@@ -1,0 +1,16 @@
+{
+  "appName": "Carsystem 360",
+  "authRequired": true,
+  "roles": ["cliente", "asesor", "gerencia"],
+  "views": [
+    { "name": "Catalogo", "table": "productos", "roles": ["cliente", "asesor", "gerencia"] },
+    { "name": "NuevaCotizacion", "table": "cotizaciones", "roles": ["cliente", "asesor", "gerencia"], "requiredFields": ["sku", "cantidad", "cliente_nombre", "cliente_correo", "tipo_cliente", "canal", "autorizacion_ley_1581"], "defaultFalseFields": ["autoriza_seguimiento"] },
+    { "name": "BandejaAsesor", "table": "cotizaciones", "roles": ["asesor", "gerencia"] },
+    { "name": "PoliticasYPrecios", "table": "configuracion_negocio", "roles": ["gerencia"] }
+  ],
+  "automationBot": {
+    "event": "OnAdd cotizaciones",
+    "action": "Call a webhook",
+    "target": "Make Custom Webhook (Escenario 1)"
+  }
+}

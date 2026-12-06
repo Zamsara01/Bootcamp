@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MakeGeminiBorradorRequest",
+  "type": "object",
+  "required": ["id_cotizacion", "urgencia", "borrador_ia"],
+  "properties": {
+    "event_id": { "type": "string" },
+    "id_cotizacion": { "type": "string", "minLength": 1 },
+    "urgencia": { "type": "string", "enum": ["Alta", "Media", "Baja"] },
+    "borrador_ia": { "type": "string", "minLength": 1 }
+  },
+  "additionalProperties": false
+}

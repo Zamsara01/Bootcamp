@@ -30,4 +30,22 @@ Proyecto inicializado con **Spec-Driven Development (SDD)** mediante **GitHub Sp
 8. `/speckit-implement` — Ejecutar las tareas aprobadas.
 9. `/speckit-converge` *(opcional)* — Evaluar el código existente y alinear tareas pendientes.
 
+## Ejecución Local y Pruebas
+
+1. Levantar la aplicación y PostgreSQL con Docker Compose:
+   ```bash
+   docker compose up --build
+   ```
+   Abrir `http://localhost:8080` (usuarios de prueba: `cliente@carsystem.test`, `asesor@carsystem.test`, `gerencia@carsystem.test`; contraseña por defecto `Carsystem2026!`).
+2. Ejecutar pruebas unitarias:
+   ```bash
+   npm test
+   ```
+3. Ejecutar pruebas de integración contra PostgreSQL:
+   ```bash
+   npm run test:integration
+   ```
+
+Para el detalle de despliegue en GCP consulta [Docs/Guides/gcp-deployment.md](Docs/Guides/gcp-deployment.md) y para Make + AppSheet [Docs/Guides/make-appsheet-setup.md](Docs/Guides/make-appsheet-setup.md).
+
 Para más detalles sobre convenciones y trazabilidad, consulta [Docs/Guides/documentation-standards.md](Docs/Guides/documentation-standards.md).

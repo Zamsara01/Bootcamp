@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: carsystem-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-carsystem}
+      POSTGRES_USER: ${PGUSER:-carsystem}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-carsystem_dev}
+    ports:
+      - "${PGPORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-carsystem} -d ${PGDATABASE:-carsystem}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: carsystem-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${PORT:-8080}
+      DATABASE_URL: postgres://${PGUSER:-carsystem}:${PGPASSWORD:-carsystem_dev}@db:5432/${PGDATABASE:-carsystem}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      JWT_SECRET: ${JWT_SECRET:-dev-local-jwt-secret-change-in-prod}
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-dev-local-webhook-token-change-in-prod}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      DEFAULT_TEST_PASSWORD: ${DEFAULT_TEST_PASSWORD:-Carsystem2026!}
+    ports:
+      - "${PORT:-8080}:8080"
+
+volumes:
+  pgdata:

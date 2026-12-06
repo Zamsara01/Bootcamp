@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carsystem 360 — Ficha Local y Gestión de Cotizaciones</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>Carsystem 360</strong>
+      <span class="badge">SDD + PostgreSQL</span>
+    </div>
+    <div id="userBar" class="user-bar hidden">
+      <span id="userInfo"></span>
+      <button id="logoutBtn" class="btn btn-secondary">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Login -->
+    <section id="loginSection" class="card auth-card">
+      <h1>Iniciar sesión</h1>
+      <p class="muted">Control 1: Acceso restringido por rol (<code>cliente</code>, <code>asesor</code>, <code>gerencia</code>).</p>
+      <form id="loginForm" class="stack">
+        <label>Correo
+          <input type="email" id="loginEmail" required placeholder="asesor@carsystem.test" />
+        </label>
+        <label>Contraseña
+          <input type="password" id="loginPassword" required placeholder="••••••••" />
+        </label>
+        <button type="submit" class="btn btn-primary">Ingresar</button>
+      </form>
+      <div class="quick-roles">
+        <span>Acceso rápido (entorno local):</span>
+        <button type="button" class="btn btn-sm" data-quick-email="cliente@carsystem.test">Cliente</button>
+        <button type="button" class="btn btn-sm" data-quick-email="asesor@carsystem.test">Asesor</button>
+        <button type="button" class="btn btn-sm" data-quick-email="gerencia@carsystem.test">Gerencia</button>
+      </div>
+      <div id="loginError" class="alert hidden"></div>
+    </section>
+
+    <!-- App -->
+    <section id="appSection" class="hidden">
+      <nav class="tabs">
+        <button class="tab active" data-tab="catalogo">Catálogo y Ficha Local</button>
+        <button class="tab" data-tab="solicitud">Nueva Cotización</button>
+        <button class="tab" data-tab="bandeja">Cotizaciones / Bandeja</button>
+        <button class="tab role-asesor-gerencia" data-tab="indicadores">Indicadores (KPI)</button>
+        <button class="tab role-gerencia" data-tab="politicas">Políticas y Auditoría</button>
+      </nav>
+
+      <!-- Tab: Catálogo + Ficha -->
+      <div id="tab-catalogo" class="tab-panel active">
+        <div class="card">
+          <h2>Catálogo de Repuestos</h2>
+          <form id="filterForm" class="filters">
+            <input type="text" id="filterQ" placeholder="Buscar SKU, producto o texto..." />
+            <input type="text" id="filterMarca" placeholder="Marca (ej. Frenotec)" />
+            <input type="text" id="filterCategoria" placeholder="Categoría (ej. Frenos)" />
+            <input type="text" id="filterCompatibilidad" placeholder="Compatibilidad / Año (ej. Mazda 3)" />
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+          </form>
+          <div class="grid-2">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>Producto</th>
+                    <th>Marca</th>
+                    <th>Precio COP</th>
+                    <th>Stock</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="catalogBody"></tbody>
+              </table>
+            </div>
+            <div id="fichaLocal" class="card ficha-box">
+              <h3>Ficha Local del Producto</h3>
+              <p class="muted">Selecciona una referencia del catálogo para ver su ficha completa.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Nueva Cotización -->
+      <div id="tab-solicitud" class="tab-panel">
+        <div class="card">
+          <h2>Solicitud de Cotización (Completitud y Ley 1581)</h2>
+          <form id="quoteForm" class="grid-2">
+            <label>SKU *
+              <select id="qSku" required></select>
+            </label>
+            <label>Cantidad *
+              <input type="number" id="qCantidad" min="1" value="1" required />
+            </label>
+            <label>Nombre del cliente *
+              <input type="text" id="qClienteNombre" required />
+            </label>
+            <label>Correo del cliente *
+              <input type="email" id="qClienteCorreo" required />
+            </label>
+            <label>Tipo de cliente *
+              <select id="qTipoCliente" required>
+                <option value="">Seleccione...</option>
+                <option value="Taller">Taller</option>
+                <option value="Particular">Particular</option>
+              </select>
+            </label>
+            <label>Canal *
+              <select id="qCanal" required>
+                <option value="">Seleccione...</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Instagram">Instagram</option>
+                <option value="Teléfono">Teléfono</option>
+                <option value="Correo">Correo</option>
+                <option value="Web">Web</option>
+              </select>
+            </label>
+            <label class="checkbox-row full">
+              <input type="checkbox" id="qLey1581" />
+              Acepto tratamiento de datos personales (Ley 1581) *
+            </label>
+            <label class="checkbox-row full">
+              <input type="checkbox" id="qSeguimiento" />
+              Autorizo seguimiento automático (opcional, máximo 2 mensajes)
+            </label>
+            <div class="full">
+              <button type="submit" class="btn btn-primary">Enviar Solicitud</button>
+            </div>
+          </form>
+          <div id="quoteResult" class="alert hidden"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Bandeja -->
+      <div id="tab-bandeja" class="tab-panel">
+        <div class="card">
+          <div class="row-between">
+            <h2>Cotizaciones y Bandeja del Asesor</h2>
+            <button id="refreshQuotesBtn" class="btn btn-secondary">Actualizar</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Cliente</th>
+                  <th>SKU</th>
+                  <th>Cant.</th>
+                  <th>Estado</th>
+                  <th>Precio</th>
+                  <th>Vigencia</th>
+                  <th>IA (Urgencia / Borrador)</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="quotesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Indicadores -->
+      <div id="tab-indicadores" class="tab-panel">
+        <div class="card">
+          <div class="row-between">
+            <h2>Tablero de Indicadores (Línea Base vs Operación Actual)</h2>
+            <button id="refreshKpiBtn" class="btn btn-secondary">Actualizar KPIs</button>
+          </div>
+          <div id="kpiContainer" class="kpi-grid"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Políticas y Auditoría (Gerencia) -->
+      <div id="tab-politicas" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Políticas Globales Configurables</h2>
+            <div id="policiesList" class="stack"></div>
+            <h3>Descuentos por Tipo de Cliente</h3>
+            <div id="discountsList" class="stack"></div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <h2>Auditoría de Cambios</h2>
+              <button id="refreshAuditBtn" class="btn btn-secondary">Actualizar</button>
+            </div>
+            <div id="auditList" class="audit-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
