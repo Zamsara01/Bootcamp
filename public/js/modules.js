@@ -9,134 +9,267 @@ function emptyHtml(msg = 'No hay registros para mostrar.') {
   return `<div class="empty-state">${esc(msg)}</div>`;
 }
 
-// 1. DASHBOARD
+// 1. DASHBOARD (Estilo Power BI)
 export async function renderDashboard(container, ctx) {
-  container.innerHTML = loadingHtml();
-  const data = await api('/api/indicadores');
-  const h = data.linea_base_historico || {};
-  const o = data.operacion_actual || {};
-  const inv = data.inventario_resumen || {};
-  const cg = data.conteos_generales || {};
-  const alerts = data.alertas_inventario || [];
-  const activity = data.actividad_reciente || [];
-  const campanas = data.campanas_roas || [];
-  const convSeg = data.conversion_por_segmento || [];
-  const rec = data.recuperacion_y_embudo || {};
+  async function loadDashboard() {
+    container.innerHTML = loadingHtml();
+    const data = await api('/api/indicadores');
+    const h = data.linea_base_historico || {};
+    const o = data.operacion_actual || {};
+    const inv = data.inventario_resumen || {};
+    const cg = data.conteos_generales || {};
+    const alerts = data.alertas_inventario || [];
+    const activity = data.actividad_reciente || [];
+    const campanas = data.campanas_roas || [];
+    const convSeg = data.conversion_por_segmento || [];
+    const rec = data.recuperacion_y_embudo || {};
 
-  const maxRoas = Math.max(1, ...campanas.map((c) => Number(c.roas || 0)));
+    const respActual = o.mediana_horas_respuesta !== null && o.mediana_horas_respuesta !== undefined
+      ? Number(o.mediana_horas_respuesta)
+      : null;
+    const respHist = Number(h.mediana_horas_respuesta || 4);
+    const cierreActual = Number(o.tasa_cierre_pct || 0);
+    const cierreHist = Number(h.tasa_cierre_pct || 45.8);
+    const maxRoas = Math.max(1.5, ...campanas.map((c) => Number(c.roas || 0)));
 
-  container.innerHTML = `
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">Productos / Stock Físico</div>
-        <div class="kpi-value">${inv.total_productos || 0} SKUs</div>
-        <div class="kpi-sub">${inv.total_stock_fisico || 0} unid. físicas (${inv.productos_stock_bajo || 0} en alerta)</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Clientes Registrados</div>
-        <div class="kpi-value">${cg.total_clientes || 0}</div>
-        <div class="kpi-sub">PQR abiertas: ${cg.pqr_abiertas || 0}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Cotizaciones Operativas</div>
-        <div class="kpi-value">${o.en_bandeja || 0} en bandeja</div>
-        <div class="kpi-sub">Respondidas: ${o.respondidas || 0} &middot; Total: ${o.total || 0}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Ventas Totales</div>
-        <div class="kpi-value">${cg.total_ventas || 0}</div>
-        <div class="kpi-sub">${cop(cg.valor_total_ventas_cop)}</div>
-      </div>
-    </div>
+    const funnelMax = Math.max(1, Number(rec.solicitadas || 0));
+    const funnelStages = [
+      { label: 'Solicitadas', val: Number(rec.solicitadas || 0), color: '#1D5CE5' },
+      { label: 'Respondidas', val: Number(rec.respondidas || 0), color: '#0ea5e9' },
+      { label: 'Ganadas', val: Number(rec.ganadas || 0), color: '#10b981' },
+      { label: 'Perdidas', val: Number(rec.perdidas || 0), color: '#ef4444' },
+    ];
 
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Indicadores Comerciales (Línea Base vs Operación Actual)</h2>
-        </div>
-        <div class="bar-row">
-          <div class="bar-meta"><span>Mediana Respuesta Histórica (${h.total || 0} base)</span><strong>${h.mediana_horas_respuesta || 0} h</strong></div>
-          <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-        </div>
-        <div class="bar-row">
-          <div class="bar-meta"><span>Mediana Respuesta Actual (${o.total || 0} nuevas)</span><strong>${o.mediana_horas_respuesta ?? 0} h</strong></div>
-          <div class="bar-track"><div class="bar-fill success" style="width:${Math.min(100, ((Number(o.mediana_horas_respuesta || 0)) / Math.max(0.1, Number(h.mediana_horas_respuesta || 4))) * 100)}%"></div></div>
-        </div>
-        <div class="bar-row">
-          <div class="bar-meta"><span>Tasa de Cierre (Base ${h.tasa_cierre_pct || 0}% vs Actual)</span><strong>${o.tasa_cierre_pct || 0}%</strong></div>
-          <div class="bar-track"><div class="bar-fill info" style="width:${Math.min(100, Number(o.tasa_cierre_pct || 0))}%"></div></div>
-        </div>
-        <div class="bar-row">
-          <div class="bar-meta"><span>Respuestas Automáticas / Con Canal</span><strong>${o.pct_respuestas_automaticas || 0}% / ${o.pct_con_canal || 0}%</strong></div>
-          <div class="bar-track"><div class="bar-fill success" style="width:${Math.min(100, Number(o.pct_con_canal || 0))}%"></div></div>
-        </div>
-      </div>
+    const segColors = ['#1D5CE5', '#10b981', '#f59e0b', '#6366f1'];
+    const segTotal = Math.max(1, convSeg.reduce((acc, s) => acc + Number(s.total || 0), 0));
+    let segOffset = 0;
+    const donutCircles = convSeg.map((s, idx) => {
+      const pct = (Number(s.total || 0) / segTotal) * 100;
+      const color = segColors[idx % segColors.length];
+      const circle = `<circle r="15.915" cx="21" cy="21" fill="transparent" stroke="${color}" stroke-width="6" stroke-dasharray="${pct.toFixed(2)} ${(100 - pct).toFixed(2)}" stroke-dashoffset="${(-segOffset).toFixed(2)}"></circle>`;
+      segOffset += pct;
+      return { ...s, pct: Math.round(pct), color, circle };
+    });
 
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">ROAS por Campaña</h2>
-        </div>
-        ${campanas.length === 0 ? emptyHtml('Sin campañas registradas.') : campanas.map((c) => `
-          <div class="bar-row">
-            <div class="bar-meta"><span>${esc(c.campana_id)} · ${esc(c.nombre)}</span><strong>${c.roas}x</strong></div>
-            <div class="bar-track"><div class="bar-fill info" style="width:${Math.min(100, (Number(c.roas) / maxRoas) * 100)}%"></div></div>
+    const cierreStroke = Math.min(100, Math.max(0, cierreActual));
+
+    container.innerHTML = `
+      <div class="pbi-canvas">
+        <div class="pbi-topbar">
+          <div class="pbi-title-wrap">
+            <h2>Tablero Analítico de Operación &mdash; CarSystem 360</h2>
+            <p>Línea base del expediente frente a metas operativas en tiempo real &middot; Rol: <strong>${esc(ctx.user.rol)}</strong></p>
           </div>
-        `).join('')}
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Conversión por Segmento &amp; Embudo</h2>
+          <div class="pbi-actions">
+            <span class="pill pill-success">PostgreSQL En Vivo</span>
+            <button type="button" id="refreshDashBtn" class="btn btn-primary btn-sm">Actualizar Datos</button>
+          </div>
         </div>
-        <div class="bar-row">
-          <div class="bar-meta"><span>Embudo: Solicitadas / Respondidas / Ganadas / Perdidas</span><strong>${rec.solicitadas || 0} / ${rec.respondidas || 0} / ${rec.ganadas || 0} / ${rec.perdidas || 0}</strong></div>
-          <div class="bar-track"><div class="bar-fill info" style="width:${rec.solicitadas ? Math.min(100, (Number(rec.ganadas || 0) / Number(rec.solicitadas)) * 100) : 0}%"></div></div>
-        </div>
-        <div class="bar-row">
-          <div class="bar-meta"><span>Recuperadas tras recordatorio (Seguimiento)</span><strong>${rec.recuperadas_seguimiento || 0} / ${rec.total_con_seguimiento || 0}</strong></div>
-          <div class="bar-track"><div class="bar-fill success" style="width:${rec.total_con_seguimiento ? Math.min(100, (Number(rec.recuperadas_seguimiento || 0) / Number(rec.total_con_seguimiento)) * 100) : 0}%"></div></div>
-        </div>
-        ${convSeg.length === 0 ? emptyHtml('Sin cotizaciones segmentadas aún.') : `
-          <div class="table-wrap" style="margin-top:0.75rem;"><table><thead><tr><th>Segmento</th><th>Total</th><th>Ganadas</th><th>Cierre %</th></tr></thead><tbody>
-            ${convSeg.map((s) => `<tr><td>${esc(s.segmento)}</td><td>${s.total}</td><td>${s.ganadas}</td><td><strong>${s.tasa_cierre_pct ?? 0}%</strong></td></tr>`).join('')}
-          </tbody></table></div>
-        `}
-      </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Alertas de Inventario (Stock &le; Mínimo)</h2>
+        <div class="pbi-kpi-strip">
+          <div class="pbi-kpi ${respActual !== null && respActual <= respHist ? 'accent-green' : 'accent-amber'}">
+            <div class="pbi-kpi-head">
+              <span>Mediana Respuesta</span>
+              <span class="pill ${respActual !== null && respActual < respHist ? 'pill-success' : 'pill-info'}">Meta &lt; ${respHist}h</span>
+            </div>
+            <div class="pbi-kpi-num">${respActual !== null ? `${respActual} h` : 'Sin datos'}</div>
+            <div class="pbi-kpi-foot"><span>Base histórica: ${respHist} h</span><span>${o.total || 0} cotiz.</span></div>
+          </div>
+
+          <div class="pbi-kpi ${cierreActual >= cierreHist ? 'accent-green' : 'accent-amber'}">
+            <div class="pbi-kpi-head">
+              <span>Tasa de Cierre</span>
+              <span class="pill ${cierreActual >= cierreHist ? 'pill-success' : 'pill-warning'}">Meta &ge; ${cierreHist}%</span>
+            </div>
+            <div class="pbi-kpi-num">${cierreActual}%</div>
+            <div class="pbi-kpi-foot"><span>Ganadas: ${o.ganadas || 0}</span><span>Perdidas: ${o.perdidas || 0}</span></div>
+          </div>
+
+          <div class="pbi-kpi accent-indigo">
+            <div class="pbi-kpi-head">
+              <span>Automatización &amp; Canal</span>
+              <span class="pill pill-info">Meta 100%</span>
+            </div>
+            <div class="pbi-kpi-num">${o.pct_respuestas_automaticas || 0}% <small style="font-size:0.78rem;font-weight:600;color:#64748b;">auto</small></div>
+            <div class="pbi-kpi-foot"><span>Con canal: ${o.pct_con_canal || 0}%</span><span>Rama A: ${o.respuestas_automaticas || 0}</span></div>
+          </div>
+
+          <div class="pbi-kpi">
+            <div class="pbi-kpi-head">
+              <span>Bandeja &amp; Recuperación</span>
+              <span class="pill ${Number(o.en_bandeja || 0) > 0 ? 'pill-warning' : 'pill-success'}">${o.en_bandeja || 0} pendientes</span>
+            </div>
+            <div class="pbi-kpi-num">${rec.recuperadas_seguimiento || 0} <small style="font-size:0.78rem;font-weight:600;color:#64748b;">recup.</small></div>
+            <div class="pbi-kpi-foot"><span>Respondidas: ${o.respondidas || 0}</span><span>Seguimiento: ${rec.total_con_seguimiento || 0}</span></div>
+          </div>
+
+          <div class="pbi-kpi accent-green">
+            <div class="pbi-kpi-head">
+              <span>Ventas &amp; Stock</span>
+              <span class="pill ${Number(inv.productos_stock_bajo || 0) > 0 ? 'pill-danger' : 'pill-success'}">${inv.productos_stock_bajo || 0} alertas</span>
+            </div>
+            <div class="pbi-kpi-num">${cop(cg.valor_total_ventas_cop)}</div>
+            <div class="pbi-kpi-foot"><span>${cg.total_ventas || 0} ventas</span><span>${inv.total_stock_fisico || 0} unid. (${inv.total_productos || 0} SKUs)</span></div>
+          </div>
         </div>
-        ${alerts.length === 0 ? emptyHtml('Sin alertas de stock bajo.') : `
-          <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Producto</th><th>Físico</th><th>Mínimo</th></tr></thead><tbody>
-            ${alerts.map((a) => `<tr><td><code>${esc(a.sku)}</code></td><td>${esc(a.producto)}</td><td><span class="pill pill-danger">${a.stock_fisico}</span></td><td>${a.stock_minimo}</td></tr>`).join('')}
-          </tbody></table></div>
-        `}
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-head">
-        <h2 class="card-title">Actividad Reciente (Auditoría)</h2>
-      </div>
-      ${activity.length === 0 ? emptyHtml('Sin actividad registrada aún.') : `
-        <div class="table-wrap"><table><thead><tr><th>Acción</th><th>Entidad</th><th>Usuario</th><th>Fecha</th></tr></thead><tbody>
-          ${activity.map((a) => `<tr><td><strong>${esc(a.accion)}</strong></td><td>${esc(a.entidad)} (${esc(a.entidad_id)})</td><td>${esc(a.usuario_correo)}</td><td>${fmtDate(a.creado_en)}</td></tr>`).join('')}
-        </tbody></table></div>
-      `}
-    </div>
+        <div class="grid-2">
+          <div class="pbi-card">
+            <div class="pbi-card-head">
+              <div>
+                <h3>Embudo de Conversión Comercial</h3>
+                <span class="pbi-card-sub">Flujo operativo desde solicitud hasta cierre</span>
+              </div>
+              <span class="pill pill-info">${rec.solicitadas || 0} solicitudes</span>
+            </div>
+            <div class="pbi-funnel">
+              ${funnelStages.map((st) => `
+                <div class="pbi-funnel-row">
+                  <strong>${st.label}</strong>
+                  <div class="pbi-funnel-track">
+                    <div class="pbi-funnel-bar" style="width:${Math.max(st.val > 0 ? 6 : 0, Math.round((st.val / funnelMax) * 100))}%;background:${st.color};"></div>
+                  </div>
+                  <span style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums;">${st.val}</span>
+                </div>
+              `).join('')}
+            </div>
+            <div style="margin-top:0.9rem;padding-top:0.75rem;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;font-size:0.82rem;">
+              <span class="muted">Línea base histórica (${h.total || 0} cotizaciones): <strong>${h.ganadas || 0} ganadas / ${h.perdidas || 0} perdidas</strong></span>
+              <span class="pill pill-success">PQR abiertas: ${cg.pqr_abiertas || 0}</span>
+            </div>
+          </div>
 
-    ${ctx.user.rol === 'gerencia' && data.cartera_por_segmento ? `
-      <div class="card">
-        <div class="card-head"><h2 class="card-title">Cartera por Segmento (Solo Gerencia)</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>Segmento</th><th>Clientes</th><th>Total Ventas</th><th>Última Compra</th><th>Próxima Recompra Est.</th></tr></thead><tbody>
-          ${data.cartera_por_segmento.map((s) => `<tr><td>${esc(s.segmento)}</td><td>${s.clientes}</td><td>${cop(s.total_ventas_cop)}</td><td>${fmtDate(s.ultima_compra)}</td><td>${fmtDate(s.proxima_recompra)}</td></tr>`).join('')}
-        </tbody></table></div>
+          <div class="pbi-card">
+            <div class="pbi-card-head">
+              <div>
+                <h3>Línea Base vs Meta (Cierre y Respuesta)</h3>
+                <span class="pbi-card-sub">Comparativa directa frente a objetivos del caso</span>
+              </div>
+            </div>
+            <div class="pbi-donut-wrap">
+              <svg width="116" height="116" viewBox="0 0 42 42" aria-label="Indicador de tasa de cierre">
+                <circle r="15.915" cx="21" cy="21" fill="transparent" stroke="#e2e8f0" stroke-width="5"></circle>
+                <circle r="15.915" cx="21" cy="21" fill="transparent" stroke="${cierreActual >= cierreHist ? '#10b981' : '#1D5CE5'}" stroke-width="5" stroke-dasharray="${cierreStroke} ${100 - cierreStroke}" stroke-dashoffset="25"></circle>
+                <text x="21" y="21.5" text-anchor="middle" dominant-baseline="middle" font-size="7.5" font-weight="800" fill="#0f172a">${cierreActual}%</text>
+              </svg>
+              <div style="flex:1;min-width:190px;display:flex;flex-direction:column;gap:0.65rem;">
+                <div class="bar-row" style="margin:0;">
+                  <div class="bar-meta"><span>Respuesta Histórica</span><strong>${respHist} h</strong></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:100%;background:#94a3b8;"></div></div>
+                </div>
+                <div class="bar-row" style="margin:0;">
+                  <div class="bar-meta"><span>Respuesta Actual</span><strong>${respActual !== null ? `${respActual} h` : '0 h'}</strong></div>
+                  <div class="bar-track"><div class="bar-fill success" style="width:${respActual !== null ? Math.min(100, Math.max(4, (respActual / Math.max(0.1, respHist)) * 100)) : 0}%"></div></div>
+                </div>
+                <div class="bar-row" style="margin:0;">
+                  <div class="bar-meta"><span>Cobertura de Canal</span><strong>${o.pct_con_canal || 0}%</strong></div>
+                  <div class="bar-track"><div class="bar-fill info" style="width:${Math.min(100, Number(o.pct_con_canal || 0))}%"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="pbi-card">
+            <div class="pbi-card-head">
+              <div>
+                <h3>ROAS por Campaña</h3>
+                <span class="pbi-card-sub">Retorno sobre inversión publicitaria (equilibrio 1.0x)</span>
+              </div>
+            </div>
+            ${campanas.length === 0 ? emptyHtml('Sin campañas registradas.') : campanas.map((c) => {
+              const r = Number(c.roas || 0);
+              const pct = Math.min(100, Math.round((r / maxRoas) * 100));
+              return `
+                <div class="bar-row">
+                  <div class="bar-meta">
+                    <span><code>${esc(c.campana_id)}</code> &middot; ${esc(c.nombre)}</span>
+                    <span><strong>${c.roas}x</strong> <span class="pill ${r >= 1 ? 'pill-success' : 'pill-danger'}">${r >= 1 ? 'Rentable' : 'Pausar'}</span></span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill ${r >= 1 ? 'info' : 'danger'}" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="pbi-card">
+            <div class="pbi-card-head">
+              <div>
+                <h3>Conversión por Segmento</h3>
+                <span class="pbi-card-sub">Distribución de cotizaciones y efectividad</span>
+              </div>
+            </div>
+            ${convSeg.length === 0 ? emptyHtml('Sin cotizaciones segmentadas aún.') : `
+              <div class="pbi-donut-wrap">
+                <svg width="112" height="112" viewBox="0 0 42 42" aria-label="Distribución por segmento">
+                  <circle r="15.915" cx="21" cy="21" fill="transparent" stroke="#f1f5f9" stroke-width="6"></circle>
+                  ${donutCircles.map((d) => d.circle).join('')}
+                  <text x="21" y="21.5" text-anchor="middle" dominant-baseline="middle" font-size="7" font-weight="700" fill="#0f172a">${segTotal}</text>
+                </svg>
+                <div class="pbi-legend">
+                  ${donutCircles.map((d) => `
+                    <div class="pbi-legend-item">
+                      <span><span class="pbi-dot" style="background:${d.color};"></span>${esc(d.segmento)}</span>
+                      <span><strong>${d.total}</strong> (${d.tasa_cierre_pct ?? 0}% cierre)</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="pbi-card">
+            <div class="pbi-card-head">
+              <div>
+                <h3>Alertas de Inventario</h3>
+                <span class="pbi-card-sub">Referencias con stock físico &le; mínimo</span>
+              </div>
+            </div>
+            ${alerts.length === 0 ? emptyHtml('Sin alertas de stock bajo.') : `
+              <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Producto</th><th>Físico</th><th>Mínimo</th></tr></thead><tbody>
+                ${alerts.map((a) => `<tr><td><code>${esc(a.sku)}</code></td><td>${esc(a.producto)}</td><td><span class="pill pill-danger">${a.stock_fisico}</span></td><td>${a.stock_minimo}</td></tr>`).join('')}
+              </tbody></table></div>
+            `}
+          </div>
+
+          <div class="pbi-card">
+            <div class="pbi-card-head">
+              <div>
+                <h3>Actividad Reciente (Auditoría)</h3>
+                <span class="pbi-card-sub">Últimos eventos trazables del sistema</span>
+              </div>
+            </div>
+            ${activity.length === 0 ? emptyHtml('Sin actividad registrada aún.') : `
+              <div class="table-wrap"><table><thead><tr><th>Acción</th><th>Entidad</th><th>Usuario</th><th>Fecha</th></tr></thead><tbody>
+                ${activity.map((a) => `<tr><td><strong>${esc(a.accion)}</strong></td><td>${esc(a.entidad)} (${esc(a.entidad_id)})</td><td>${esc(a.usuario_correo)}</td><td>${fmtDate(a.creado_en)}</td></tr>`).join('')}
+              </tbody></table></div>
+            `}
+          </div>
+        </div>
+
+        ${ctx.user.rol === 'gerencia' && data.cartera_por_segmento ? `
+          <div class="pbi-card">
+            <div class="pbi-card-head">
+              <div>
+                <h3>Cartera por Segmento (Solo Gerencia)</h3>
+                <span class="pbi-card-sub">Valor acumulado y proyección de recompra</span>
+              </div>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Segmento</th><th>Clientes</th><th>Total Ventas</th><th>Última Compra</th><th>Próxima Recompra Est.</th></tr></thead><tbody>
+              ${data.cartera_por_segmento.map((s) => `<tr><td><strong>${esc(s.segmento)}</strong></td><td>${s.clientes}</td><td>${cop(s.total_ventas_cop)}</td><td>${fmtDate(s.ultima_compra)}</td><td>${fmtDate(s.proxima_recompra)}</td></tr>`).join('')}
+            </tbody></table></div>
+          </div>
+        ` : ''}
       </div>
-    ` : ''}
-  `;
+    `;
+
+    container.querySelector('#refreshDashBtn').addEventListener('click', loadDashboard);
+  }
+
+  await loadDashboard();
 }
 
 const PLACEHOLDER_IMG = '/assets/images/producto-placeholder.svg';
