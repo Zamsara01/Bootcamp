@@ -1,6 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+
+// Garantiza configuración de prueba explícita si NODE_ENV=production está activo sin variables de test
+if (!process.env.WEBHOOK_TOKEN || !process.env.WEBHOOK_TOKEN.trim()) {
+  process.env.WEBHOOK_TOKEN = 'test-webhook-token-integration';
+}
+if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
+  process.env.JWT_SECRET = 'test-jwt-secret-integration';
+}
+
 const { runMigrations } = require('../../src/db/migrate');
 const { seedDatabase } = require('../../src/db/seed');
 const { closePool, getPool } = require('../../src/db/pool');
@@ -105,10 +114,33 @@ test('Spec 001: Completitud, Rama A automática y Cierre con descuento transacci
 });
 
 test('Spec 003: Webhooks AppSheet/Make idempotentes y bloqueo Control 8 a Gemini', async () => {
+  // 1. Sin secreto -> 401
   const unauth = await request(app)
     .post('/api/webhooks/appsheet/cotizaciones')
     .send({});
   assert.equal(unauth.status, 401);
+
+  // 2. Secreto incorrecto -> 401
+  const wrongSecret = await request(app)
+    .post('/api/webhooks/appsheet/cotizaciones')
+    .set('X-Webhook-Token', 'secreto-incorrecto')
+    .set('X-Idempotency-Key', `wrong-${Date.now()}`)
+    .send({});
+  assert.equal(wrongSecret.status, 401);
+
+  // 3. Evento malformado (sin X-Idempotency-Key o payload incompleto) -> 400
+  const missingKey = await request(app)
+    .post('/api/webhooks/appsheet/cotizaciones')
+    .set('X-Webhook-Token', env.webhookToken)
+    .send({ sku: 'FR-101' });
+  assert.equal(missingKey.status, 400);
+
+  const malformed = await request(app)
+    .post('/api/webhooks/appsheet/cotizaciones')
+    .set('X-Webhook-Token', env.webhookToken)
+    .set('X-Idempotency-Key', `bad-payload-${Date.now()}`)
+    .send({ sku: 'FR-101', cantidad: 1, autorizacion_ley_1581: false });
+  assert.equal(malformed.status, 400);
 
   const idemKey = `test-appsheet-${Date.now()}`;
   const payload = {

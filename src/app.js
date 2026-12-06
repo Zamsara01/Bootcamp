@@ -12,6 +12,7 @@ const productosRoutes = require('./routes/productos.routes');
 const cotizacionesRoutes = require('./routes/cotizaciones.routes');
 const clientesRoutes = require('./routes/clientes.routes');
 const indicadoresRoutes = require('./routes/indicadores.routes');
+const operacionesRoutes = require('./routes/operaciones.routes');
 const integracionesRoutes = require('./routes/integraciones.routes');
 
 const app = express();
@@ -51,6 +52,7 @@ app.use('/api/productos', productosRoutes);
 app.use('/api/cotizaciones', cotizacionesRoutes);
 app.use('/api/clientes', clientesRoutes);
 app.use('/api/indicadores', indicadoresRoutes);
+app.use('/api', operacionesRoutes);
 app.use('/api', integracionesRoutes);
 
 // Frontend estático HTML/CSS/JS (Spec 001)

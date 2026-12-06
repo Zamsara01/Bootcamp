@@ -1,61 +1,43 @@
-# Carsystem 360 — Project Constitution
+<!--
+Sync Impact Report
+- Version change: 0.1.0-draft -> 1.0.0 (Initial Ratification)
+- Modified principles: Aligned to official constitution-template structure (Core Principles I-V)
+- Added sections: Security, Data Governance & Cloud Constraints; Development Workflow & Testing Gates
+- Removed sections: None
+- Follow-up TODOs: None (all placeholders resolved with approved stack, business rules, and insumo-03 controls)
+-->
+# Carsystem 360 Constitution
 
-## 1. Principios Fundamentales
+## Core Principles
 
-- **Spec-Driven Development (SDD):** Ninguna funcionalidad se implementa sin una especificación aprobada (`spec.md`), un plan técnico (`plan.md`) y tareas trazables (`tasks.md`) en `specs/NNN-<feature>/`.
-- **Claridad y Simplicidad:** Arquitectura modular en Node.js + Express.js con frontend HTML/CSS/JS vanilla servido por Express; evitar frameworks o servicios innecesarios.
-- **Datos Reales y Persistencia:** La aplicación local debe operar con persistencia real en PostgreSQL (cargado desde `data/raw/`) y comportamiento equivalente a producción, sin datos ficticios ni simulaciones en flujos principales.
-- **Decisiones Justificadas:** Toda decisión arquitectónica o cambio de alcance respecto a los insumos base se registra en `Docs/Decisions/ADR-NNN-*.md`.
+### I. Spec-Driven Development & Traceability
+Every feature MUST follow the official Spec Kit lifecycle (`Constitution -> Specify -> Plan -> Tasks -> Implement`) under `specs/NNN-<feature>/`. Requirements MUST trace back to `Docs/Research/insumos/` and real datasets in `data/raw/`, and architectural decisions MUST be recorded in `Docs/Decisions/ADR-NNN-*.md`.
 
-## 2. Estándares de Calidad
+### II. Modular Architecture & Local-Production Parity
+The system MUST use Node.js + Express.js (REST API + static HTML/CSS/JS frontend), PostgreSQL 16, and Docker / Docker Compose. Local execution MUST persist real data in PostgreSQL and behave identically to the Google Cloud Platform target (`Cloud Run`, `Cloud SQL for PostgreSQL`, `Artifact Registry`, `Secret Manager`, `Cloud Build`), differing only via environment configuration.
 
-- Código JavaScript/Node.js modular con separación clara entre rutas, controladores, servicios de negocio, repositorios/datos y middlewares.
-- Validación estricta de entradas y salidas en API REST y webhooks.
-- Cero secretos, tokens o credenciales en el código fuente o repositorio Git.
-- Toda regla comercial (existencias, vigencia, margen mínimo, descuentos) debe ser configurable en base de datos/variables de entorno y nunca hardcodeada.
+### III. Real Data Integrity & Configurable Business Rules
+The application MUST load and operate on real data from `data/raw/*.csv` without mixing `cotizaciones_historico` with live `cotizaciones`. Commercial rules MUST be configurable in database/environment (never hardcoded) and audited upon change: `stock_fisico >= cantidad_solicitada` (with transactional locking), 15 calendar days quote validity, 20% minimum gross margin, and 0% default client-type discount.
 
-## 3. Arquitectura y Mantenibilidad
+### IV. Security, Privacy & Responsible AI (Controls 1-8)
+Access MUST require role-based authentication (`cliente`, `asesor`, `gerencia`). `costo_promedio_cop`, margins, and `cartera` MUST remain hidden from `cliente` and `asesor`; only `gerencia` MAY modify prices or business rules. Quote requests MUST enforce mandatory completeness and explicit Ley 1581 consent, keeping follow-up authorization unchecked by default (max 2 messages, opt-out supported). Secrets MUST stay out of source code and UI. Gemini (invoked exclusively by Make) MUST ONLY classify urgency and draft responses from `base_conocimiento`, and MUST NEVER set prices, approve discounts, or close sales.
 
-- **Backend:** Node.js + Express.js (API REST + servidor de archivos estáticos HTML/CSS/JS).
-- **Base de datos:** PostgreSQL con migraciones versionadas y seed idempotente desde `data/raw/`.
-- **Contenedores y despliegue:** Docker y Docker Compose para paridad local/producción; preparación para Google Cloud Platform (Cloud Run, Cloud SQL for PostgreSQL, Artifact Registry, Secret Manager, Cloud Build).
-- **Integraciones:** Make invoca a Gemini y orquesta flujos externos; Express expone endpoints autenticados, idempotentes y validados para Make y AppSheet.
+### V. Verifiable Testing & Auditability
+Unit tests MUST verify business rules, RBAC isolation, and completeness validation; integration tests MUST verify API endpoints, stock concurrency, and webhook idempotency against PostgreSQL. Every critical mutation (prices, quotes, closures, policies) MUST record user, role, timestamp, and before/after state in `auditoria_cambios`.
 
-## 4. Seguridad y Gobierno de Datos (Controles `insumo-03`)
+## Security, Data Governance & Cloud Constraints
 
-- **Control 1 (Acceso):** Autenticación obligatoria y acceso restringido a usuarios autorizados/de prueba.
-- **Control 2 (RBAC):** Permisos estrictos por rol (`cliente`, `asesor`, `gerencia`). Solo `gerencia` modifica precios, reglas de negocio y visualiza `costo_promedio_cop`, márgenes y cartera.
-- **Control 3 (Ley 1581 y completitud):** Campos obligatorios y aceptación explícita de tratamiento de datos (Ley 1581) requeridos en toda solicitud; autorización de seguimiento separada y **sin marcar por defecto** (máximo 2 mensajes, con opción de baja).
-- **Control 4 (Secretos):** Claves de Gemini, BD y webhooks fuera de la interfaz y del repositorio (variables de entorno en local, Secret Manager en GCP).
-- **Control 5 (Datos del caso):** Solo datos del expediente/prototipo y correos de prueba autorizados.
-- **Control 6 (Auditoría):** Registro de usuario y marca de tiempo (`creado_por`, `modificado_por`, `modificado_en` + tabla `auditoria_cambios`) en cambios de precios, cotizaciones, cierres y configuración.
-- **Control 7 (Versionado):** Historial de versiones en Git y migraciones reversibles/trazables.
-- **Control 8 (Gobierno de IA):** Gemini (invocado vía Make) únicamente clasifica urgencia y redacta borradores desde la base de conocimiento; **nunca fija precios, aprueba descuentos ni cierra ventas**.
+- Containers MUST run as a non-root user and expose `/health` and `/ready`.
+- Production secrets (`PGPASSWORD`, `JWT_SECRET`, `WEBHOOK_TOKEN`) MUST be injected via GCP Secret Manager; Gemini API keys MUST reside only in Make connections.
+- Billable GCP resources MUST NOT be provisioned or deployed without explicit user authorization.
 
-## 5. Testing
+## Development Workflow & Testing Gates
 
-- Pruebas unitarias para reglas de negocio (existencias, vigencia, margen mínimo, descuentos, RBAC).
-- Pruebas de integración contra PostgreSQL real en entorno local para flujos de API, concurrencia de stock y webhooks Make/AppSheet (incluyendo idempotencia).
-- Ninguna tarea o spec se marca como validado sin ejecutar y verificar sus pruebas.
-
-## 6. Documentación
-
-- Cumplir con [Docs/Guides/documentation-standards.md](Docs/Guides/documentation-standards.md).
-- Mantener trazabilidad explícita entre `Docs/Research/insumos/`, `specs/`, `Docs/Architecture/`, `Docs/Decisions/` y código fuente.
-
-## 7. Gestión de Cambios
-
-- Cambios en requisitos funcionales se actualizan primero en `specs/NNN-*/spec.md` y se propagan a `plan.md` y `tasks.md`.
-- Cambios en reglas comerciales aprobadas se aplican mediante configuración administrativa registrada en `auditoria_cambios`.
-
-## 8. Restricciones Tecnológicas
-
-- **Stack aprobado:** Node.js, Express.js, PostgreSQL, Docker, Docker Compose, HTML/CSS/JS vanilla, GCP (Cloud Run, Cloud SQL, Artifact Registry, Secret Manager, Cloud Build), Make + AppSheet.
-- **Restricción de despliegue:** No ejecutar despliegues reales ni crear recursos facturables en GCP sin autorización explícita del usuario.
+- Documentation MUST follow `Docs/Guides/documentation-standards.md`, keeping functional specs in `specs/` separated from cross-cutting technical docs in `Docs/`.
+- No task or specification MAY be marked as `VALIDADO` until its automated tests and acceptance criteria are executed and verified against real persistence.
 
 ## Governance
 
-- Esta constitución prevalece sobre prácticas ad-hoc; cualquier excepción debe justificarse mediante ADR.
-- Las enmiendas se realizan mediante `/speckit-constitution` actualizando versión y fecha.
+This constitution supersedes ad-hoc practices across the repository; any exception MUST be justified via an ADR in `Docs/Decisions/`. Amendments MUST be applied through `/speckit-constitution` following semantic versioning (`MAJOR` for incompatible principle removals/redefinitions, `MINOR` for new principles or expanded guidance, `PATCH` for clarifications).
 
 **Version**: 1.0.0 | **Ratified**: 2026-12-06 | **Last Amended**: 2026-12-06

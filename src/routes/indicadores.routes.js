@@ -11,7 +11,7 @@ router.get('/', requireRole('asesor', 'gerencia'), async (req, res, next) => {
   try {
     const pool = getPool();
 
-    const [histRes, liveRes, campanasRes, invRes] = await Promise.all([
+    const [histRes, liveRes, campanasRes, invRes, countsRes, alertsRes, activityRes] = await Promise.all([
       pool.query(`
         SELECT
           COUNT(*)::int AS total,
@@ -30,6 +30,8 @@ router.get('/', requireRole('asesor', 'gerencia'), async (req, res, next) => {
       pool.query(`
         SELECT
           COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE estado = 'En bandeja')::int AS en_bandeja,
+          COUNT(*) FILTER (WHERE estado = 'Respondida')::int AS respondidas,
           ROUND(
             PERCENTILE_CONT(0.5) WITHIN GROUP (
               ORDER BY EXTRACT(EPOCH FROM (hora_respuesta - fecha_solicitud)) / 3600.0
@@ -51,7 +53,7 @@ router.get('/', requireRole('asesor', 'gerencia'), async (req, res, next) => {
         FROM cotizaciones
       `),
       pool.query(`
-        SELECT campana_id, nombre, inversion_cop, valor_ventas_con_origen_cop,
+        SELECT campana_id, nombre, canal, inversion_cop, valor_ventas_con_origen_cop,
                CASE WHEN inversion_cop > 0
                  THEN ROUND((valor_ventas_con_origen_cop / inversion_cop)::numeric, 2)
                  ELSE 0
@@ -61,9 +63,31 @@ router.get('/', requireRole('asesor', 'gerencia'), async (req, res, next) => {
       `),
       pool.query(`
         SELECT
+          COUNT(*)::int AS total_productos,
           SUM(stock_registrado)::int AS total_stock_registrado,
-          SUM(stock_fisico)::int AS total_stock_fisico
+          SUM(stock_fisico)::int AS total_stock_fisico,
+          COUNT(*) FILTER (WHERE stock_fisico <= stock_minimo)::int AS productos_stock_bajo
         FROM inventario
+      `),
+      pool.query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM clientes) AS total_clientes,
+          (SELECT COUNT(*)::int FROM ventas) AS total_ventas,
+          (SELECT COALESCE(SUM(valor_cop), 0)::numeric FROM ventas) AS valor_total_ventas_cop,
+          (SELECT COUNT(*)::int FROM pqr WHERE estado <> 'Cerrada') AS pqr_abiertas
+      `),
+      pool.query(`
+        SELECT i.sku, p.producto, i.stock_fisico, i.stock_minimo
+        FROM inventario i
+        JOIN productos p ON p.sku = i.sku
+        WHERE i.stock_fisico <= i.stock_minimo
+        ORDER BY (i.stock_fisico - i.stock_minimo) ASC
+      `),
+      pool.query(`
+        SELECT usuario_correo, rol, entidad, entidad_id, accion, creado_en
+        FROM auditoria_cambios
+        ORDER BY creado_en DESC, id DESC
+        LIMIT 8
       `),
     ]);
 
@@ -71,6 +95,9 @@ router.get('/', requireRole('asesor', 'gerencia'), async (req, res, next) => {
       linea_base_historico: histRes.rows[0],
       operacion_actual: liveRes.rows[0],
       inventario_resumen: invRes.rows[0],
+      conteos_generales: countsRes.rows[0],
+      alertas_inventario: alertsRes.rows,
+      actividad_reciente: activityRes.rows,
       campanas_roas: campanasRes.rows,
     };
 

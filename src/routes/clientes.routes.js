@@ -19,6 +19,31 @@ router.get('/', requireRole('asesor', 'gerencia'), async (req, res, next) => {
   }
 });
 
+router.get('/:id', requireRole('asesor', 'gerencia'), async (req, res, next) => {
+  try {
+    const pool = getPool();
+    const cRes = await pool.query('SELECT * FROM clientes WHERE cliente_id = $1', [req.params.id]);
+    if (cRes.rows.length === 0) {
+      throw new AppError(404, 'Cliente no encontrado', 'CLIENT_NOT_FOUND');
+    }
+    const [interacciones, cotizaciones, ventas, pqr] = await Promise.all([
+      pool.query('SELECT * FROM interacciones WHERE cliente_id = $1 ORDER BY fecha DESC', [req.params.id]),
+      pool.query('SELECT * FROM cotizaciones WHERE cliente_id = $1 ORDER BY fecha_solicitud DESC', [req.params.id]),
+      pool.query('SELECT * FROM ventas WHERE cliente_id = $1 ORDER BY fecha DESC', [req.params.id]),
+      pool.query('SELECT * FROM pqr WHERE cliente_id = $1 ORDER BY fecha DESC', [req.params.id]),
+    ]);
+    res.json({
+      cliente: cRes.rows[0],
+      interacciones: interacciones.rows,
+      cotizaciones: cotizaciones.rows,
+      ventas: ventas.rows,
+      pqr: pqr.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/', requireRole('asesor', 'gerencia'), async (req, res, next) => {
   try {
     const b = req.body || {};
