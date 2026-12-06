@@ -489,3 +489,80 @@ tr:hover td { background: #fafafa; }
   .topbar-center { display: none; }
   .grid-2, .grid-3, .form-grid { grid-template-columns: 1fr; }
 }
+
+.main-content { flex: 1; }
+
+.app-footer {
+  background: #0A0C10;
+  color: #cbd5e1;
+  border-top: 1px solid #1e293b;
+  padding: 2rem 1.5rem 1.25rem;
+  margin-top: 2rem;
+}
+.app-footer-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 1.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.app-footer-brand strong {
+  color: #fff;
+  font-size: 1.05rem;
+  display: block;
+  margin-bottom: 0.45rem;
+}
+.app-footer-brand p {
+  font-size: 0.84rem;
+  color: #94a3b8;
+  margin: 0 0 0.65rem;
+  line-height: 1.5;
+}
+.app-footer-meta {
+  display: block;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+.app-footer h4 {
+  color: #fff;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 0.65rem;
+}
+.app-footer-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.app-footer-list a {
+  color: #94a3b8;
+  font-size: 0.84rem;
+  text-decoration: none;
+  transition: color var(--transition);
+}
+.app-footer-list a:hover {
+  color: #60a5fa;
+}
+.app-footer-bottom {
+  max-width: 1400px;
+  margin: 1.5rem auto 0;
+  padding-top: 1rem;
+  border-top: 1px solid #1e293b;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+@media (max-width: 960px) {
+  .app-footer-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .app-footer-grid { grid-template-columns: 1fr; }
+}
