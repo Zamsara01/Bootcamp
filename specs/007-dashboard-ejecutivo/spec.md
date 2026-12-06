@@ -8,6 +8,12 @@
 
 **Input**: User description: "Rediseñar la dashboard principal como panel ejecutivo inspirado en Power BI, con datos reales, filtros, permisos y documentación."
 
+## Clarifications
+
+### Session 2026-12-06
+
+- Q: ¿Cómo debe manejarse el alcance comercial del asesor sin una asignación de responsable en ventas y cotizaciones? → A: Mostrar métricas globales autorizadas, sin atribuirlas a un asesor específico.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Visión ejecutiva del negocio (Priority: P1)
@@ -78,7 +84,7 @@ Como usuario autorizado de la dashboard, quiero seleccionar Hoy, últimos 7 o 30
 - **FR-008**: El sistema DEBE mantener las reglas existentes de stock, vigencia, margen y descuentos; la dashboard es estrictamente de consulta.
 - **FR-009**: La dashboard DEBE responder de forma usable en escritorio, tableta y móvil, con cargas, errores, estados vacíos y ayudas contextuales discretas.
 - **FR-010**: La implementación DEBE documentar indicadores, fórmulas, fuentes de datos, endpoint, roles y filtros en `Docs/Architecture/DASHBOARD.md`.
-- **FR-011**: [NEEDS CLARIFICATION: Definir el alcance de datos de un asesor, ya que las tablas actuales de ventas y cotizaciones no guardan un asesor responsable y no permiten calcular métricas personales de forma fiable.]
+- **FR-011**: El asesor DEBE recibir métricas globales autorizadas, sin atribuir ventas o cotizaciones a un asesor específico, pues el modelo actual no registra esa responsabilidad.
 
 ### Key Entities
 
@@ -106,4 +112,4 @@ Como usuario autorizado de la dashboard, quiero seleccionar Hoy, últimos 7 o 30
 - El rediseño se limita a la dashboard principal y no modifica la identidad visual global ni otros módulos.
 - Clientes no reciben la dashboard operativa; su experiencia actual de catálogo permanece sin cambios.
 - Los filtros temporales no cambian indicadores acumulados como el total de clientes registrados; estos se etiquetan como acumulados.
-- La política exacta para el alcance comercial del asesor se resolverá antes de planificar e implementar.
+- El asesor consulta métricas globales autorizadas; no se agregan campos de responsable ni se infieren atribuciones personales.

@@ -9,11 +9,29 @@ function emptyHtml(msg = 'No hay registros para mostrar.') {
   return `<div class="empty-state">${esc(msg)}</div>`;
 }
 
+export async function renderContactanos(container) {
+  container.innerHTML = `
+    <section class="contact-panel" aria-labelledby="contactTitle">
+      <div class="contact-panel-head">
+        <span class="pill pill-info">Atención comercial</span>
+        <h2 id="contactTitle">Contáctanos</h2>
+        <p>Habla con un asesor de CarSystem para resolver dudas, consultar disponibilidad o solicitar apoyo comercial.</p>
+      </div>
+      <div class="contact-channel-grid">
+        <a class="contact-channel" href="https://wa.me/573004128900" target="_blank" rel="noopener"><strong>WhatsApp</strong><span>+57 300 412 8900</span><small>Respuesta comercial rápida</small></a>
+        <a class="contact-channel" href="tel:+576044443600"><strong>Línea telefónica</strong><span>(604) 444 3600</span><small>Lun–Vie 7:30 a.m. – 6:00 p.m.</small></a>
+        <a class="contact-channel" href="mailto:asesor@carsystem.test"><strong>Correo del asesor</strong><span>asesor@carsystem.test</span><small>Para consultas no urgentes</small></a>
+      </div>
+    </section>`;
+}
+
 // 1. DASHBOARD (Estilo Power BI)
 export async function renderDashboard(container, ctx) {
+  let activePeriod = '30d';
   async function loadDashboard() {
     container.innerHTML = loadingHtml();
-    const data = await api('/api/indicadores');
+    const data = await api(`/api/indicadores?periodo=${encodeURIComponent(activePeriod)}`);
+    const ejecutivo = data.ejecutivo?.kpis || {};
     const h = data.linea_base_historico || {};
     const o = data.operacion_actual || {};
     const inv = data.inventario_resumen || {};
@@ -62,6 +80,14 @@ export async function renderDashboard(container, ctx) {
           </div>
           <div class="pbi-actions">
             <span class="pill pill-success">PostgreSQL En Vivo</span>
+            <label class="sr-only" for="dashboardPeriod">Período</label>
+            <select id="dashboardPeriod" class="pbi-period-filter">
+              <option value="hoy" ${activePeriod === 'hoy' ? 'selected' : ''}>Hoy</option>
+              <option value="7d" ${activePeriod === '7d' ? 'selected' : ''}>Últimos 7 días</option>
+              <option value="30d" ${activePeriod === '30d' ? 'selected' : ''}>Últimos 30 días</option>
+              <option value="mes" ${activePeriod === 'mes' ? 'selected' : ''}>Este mes</option>
+              <option value="anio" ${activePeriod === 'anio' ? 'selected' : ''}>Este año</option>
+            </select>
             <button type="button" id="refreshDashBtn" class="btn btn-primary btn-sm">Actualizar Datos</button>
           </div>
         </div>
@@ -108,8 +134,8 @@ export async function renderDashboard(container, ctx) {
               <span>Ventas &amp; Stock</span>
               <span class="pill ${Number(inv.productos_stock_bajo || 0) > 0 ? 'pill-danger' : 'pill-success'}">${inv.productos_stock_bajo || 0} alertas</span>
             </div>
-            <div class="pbi-kpi-num">${cop(cg.valor_total_ventas_cop)}</div>
-            <div class="pbi-kpi-foot"><span>${cg.total_ventas || 0} ventas</span><span>${inv.total_stock_fisico || 0} unid. (${inv.total_productos || 0} SKUs)</span></div>
+            <div class="pbi-kpi-num">${cop(ejecutivo.ventas_totales_cop)}</div>
+            <div class="pbi-kpi-foot"><span>${ejecutivo.numero_ventas || 0} ventas del período</span><span>${inv.total_stock_fisico || 0} unid. (${inv.total_productos || 0} SKUs)</span></div>
           </div>
         </div>
 
@@ -267,6 +293,10 @@ export async function renderDashboard(container, ctx) {
     `;
 
     container.querySelector('#refreshDashBtn').addEventListener('click', loadDashboard);
+    container.querySelector('#dashboardPeriod').addEventListener('change', (event) => {
+      activePeriod = event.target.value;
+      loadDashboard();
+    });
   }
 
   await loadDashboard();

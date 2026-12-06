@@ -34,3 +34,7 @@ test('cliente conserva catálogo e identificación IA', () => {
   assert.equal(rolesFor('productos').includes('cliente'), true);
   assert.equal(rolesFor('identificacion_ia').includes('cliente'), true);
 });
+
+test('todos los roles autenticados tienen acceso a Contáctanos', () => {
+  assert.deepEqual(rolesFor('contacto'), ['cliente', 'asesor', 'gerencia']);
+});

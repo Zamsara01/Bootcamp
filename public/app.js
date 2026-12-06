@@ -16,6 +16,7 @@ import {
   renderBaseConocimiento,
   renderConfiguracion,
   renderIdentificacionIA,
+  renderContactanos,
 } from './js/modules.js';
 
 const NAV_ITEMS = [
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { id: 'seguimiento', path: '/seguimiento', label: 'Seguimiento', subtitle: 'Recordatorios, ofertas y opt-out', roles: ['asesor', 'gerencia'], render: renderSeguimiento },
   { id: 'base_conocimiento', path: '/base-conocimiento', label: 'Base Conocimiento', subtitle: 'Preguntas frecuentes para Gemini y asesores', roles: ['asesor', 'gerencia'], render: renderBaseConocimiento },
   { id: 'configuracion', path: '/configuracion', label: 'Configuración', subtitle: 'Políticas globales y auditoría', roles: ['gerencia'], render: renderConfiguracion },
+  { id: 'contacto', path: '/contactanos', label: 'Contáctanos', subtitle: 'Canales de atención y asesoría comercial', roles: ['cliente', 'asesor', 'gerencia'], render: renderContactanos },
 ];
 
 function resolveModuleFromPath(pathname) {
